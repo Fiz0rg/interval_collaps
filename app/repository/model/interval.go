@@ -1,8 +1,9 @@
 package model
 
-type TimeAll struct {
+type Interval struct {
 	UUID         string `bson:"uuid"`
 	UserUUID     string `bson:"user_uuid"`
 	CategoryUUID string `bson:"category_uuid"`
-	TimeTotal    int    `bson:"time_total"`
+	StartedAt    int64  `bson:"started_at"`
+	EndAt        *int64 `bson:"end_at,omitempty"`
 }
