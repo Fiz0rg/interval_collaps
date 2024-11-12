@@ -18,7 +18,8 @@ type Resource struct {
 }
 
 func InitResource(config *config.Config) (*Resource, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	contextExpireSeconds := config.Database.MONGODB_EXPIRE_SECONDS
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(contextExpireSeconds)*time.Second)
 
 	err := godotenv.Load()
 	if err != nil {

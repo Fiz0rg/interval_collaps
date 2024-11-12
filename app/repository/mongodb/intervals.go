@@ -49,10 +49,7 @@ func deleteUnnecessaryIntervals(
 	intervals []model.Interval,
 ) error {
 	deleteChannel := make(chan []mongo.WriteModel, 5)
-	defer close(deleteChannel)
-
 	errorDeleteChannel := make(chan error, 10)
-	defer close(errorDeleteChannel)
 
 	numDeleteWorkers := 2
 	for i := 0; i < numDeleteWorkers; i++ {
@@ -79,10 +76,25 @@ func deleteUnnecessaryIntervals(
 		}
 	}
 
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
+	go func() {
+		for err := range errorDeleteChannel {
+			logger.Printf("Error: %v\n,", err)
+		}
+	}()
+
 	if len(deleteIntervals) > 0 {
 		log.Print("DELETE REST INTERVASLS")
 		deleteChannel <- deleteIntervals
 	}
+
+	close(deleteChannel)
+	close(errorDeleteChannel)
+
 	return nil
 }
 

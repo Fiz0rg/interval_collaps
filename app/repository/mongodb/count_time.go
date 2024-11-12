@@ -35,7 +35,7 @@ func NewCountTimeRepository(resource *db.Resource) CountTimeRepository {
 }
 
 func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
-	ctx, cancel := repository.InitContext(1 * time.Second)
+	ctx, cancel := repository.InitContext(5 * time.Second)
 	defer cancel()
 
 	intervals := repo.getIntervalRecords(ctx)

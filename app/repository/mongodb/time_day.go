@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time_app/app/repository"
 	"time_app/app/repository/model"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -22,7 +23,6 @@ func updateTimeDayCollection(
 	batchSize := 30
 	updatesChanes := make(chan []mongo.WriteModel, 10)
 	errorChanel := make(chan error, 10)
-	defer close(errorChanel)
 
 	numUpdateWorkers := 2
 	for i := 0; i < numUpdateWorkers; i++ {
@@ -34,6 +34,7 @@ func updateTimeDayCollection(
 			}
 		}()
 	}
+
 	var updateTimeDay []mongo.WriteModel
 	for _, item := range intervals {
 		timeDayfilter := bson.M{
@@ -55,10 +56,23 @@ func updateTimeDayCollection(
 			updateTimeDay = nil
 		}
 	}
+
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
+	go func() {
+		for err := range errorChanel {
+			logger.Printf("Error: %v\n,", err)
+		}
+	}()
+
 	if len(updateTimeDay) > 0 {
 		updatesChanes <- updateTimeDay
 	}
 	close(updatesChanes)
+	close(errorChanel)
 }
 
 func updateTimeDayPerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChanel chan<- error) {

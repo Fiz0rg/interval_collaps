@@ -11,6 +11,8 @@ ENV=LOCAL
 
 # Application
 
+MONGODB_EXPIRE_SECONDS=15
+
 MONGODB_HOST=127.0.0.1
 MONGODB_PORT=27017
 
@@ -29,7 +31,7 @@ Setup cron
 
 command line: crontab -e
 
-inscribe in file ->>>         * * * * * /absolute_path/run_main.sh
+inscribe in file ->>> * * * * * cd /path/to/your/project && /usr/bin/make run >> /path/to/your/project/logfile.log 2>&1
 and save it
 
 (

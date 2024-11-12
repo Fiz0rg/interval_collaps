@@ -3,12 +3,12 @@ package mongodb
 import (
 	"context"
 	"fmt"
-	"sync"
-	"time_app/app/repository/model"
-
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"sync"
+	"time_app/app/repository"
+	"time_app/app/repository/model"
 )
 
 func updateTimeAllPerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
@@ -59,6 +59,7 @@ func updateTimeAllCollection(
 			}
 		}()
 	}
+
 	var updateTimeAll []mongo.WriteModel
 	for _, item := range userCategoryMap {
 		timeAllFilter := bson.M{
@@ -78,9 +79,20 @@ func updateTimeAllCollection(
 		}
 	}
 
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
+	go func() {
+		for err := range errorUpdateChannel {
+			logger.Printf("Error: %v\n,", err)
+		}
+	}()
+
 	if len(updateTimeAll) > 0 {
 		updatesChannel <- updateTimeAll
 	}
-
 	close(updatesChannel)
+	close(errorUpdateChannel)
 }

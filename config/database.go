@@ -5,6 +5,8 @@ import "os"
 type DatabaseConfig struct {
 	ENV string
 
+	MONGODB_EXPIRE_SECONDS int
+
 	MONGODB_USERNAME string
 	MONGODB_PASSWORD string
 

@@ -5,9 +5,6 @@ import (
 )
 
 func main() {
-
 	a := app.RepoInit()
-
 	a.TimeCalculation()
-
 }
