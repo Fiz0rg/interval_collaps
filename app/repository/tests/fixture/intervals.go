@@ -68,6 +68,7 @@ func CreateManyIntervals(
 	user *model.User,
 	categoryList *[]model.Category,
 	amount *int,
+	chn chan InsertJob,
 ) []model.Interval {
 	if amount == nil {
 		a := 4
@@ -77,14 +78,26 @@ func CreateManyIntervals(
 	if user == nil {
 		panic("You have to provide User")
 	}
+	collection := resource.DB.Collection("Interval")
 
-	itemList := make([]model.Interval, 0, (len(*categoryList) * *amount))
+	itemList := make([]interface{}, 0)
+	res := make([]model.Interval, 0)
 
 	for _, category := range *categoryList {
 		for i := 0; i < *amount; i++ {
-			obj := CreateOneInterval(resource, ctx, user, &category, nil)
-			itemList = append(itemList, obj)
+			obj := defaultInterval(user, &category)
+			itemList = append(itemList, *obj)
+			res = append(res, *obj)
+
+			if len(itemList) == 10_000 {
+				chn <- InsertJob{itemList, collection}
+				itemList = []interface{}{}
+			}
 		}
 	}
-	return itemList
+	if len(itemList) != 0 {
+		chn <- InsertJob{itemList, collection}
+	}
+	itemList = nil
+	return res
 }

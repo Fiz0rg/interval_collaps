@@ -58,14 +58,29 @@ func CreateManyTimeAll(
 	ctx context.Context,
 	user *model.User,
 	categoryList *[]model.Category,
+	chn chan InsertJob,
 ) []model.TimeAll {
 	if user == nil {
 		panic("You have to provide User")
 	}
-	itemList := make([]model.TimeAll, 0, len(*categoryList))
+	itemList := make([]interface{}, 0)
+	res := make([]model.TimeAll, 0)
+
+	collection := resource.DB.Collection("TimeAll")
+
 	for _, category := range *categoryList {
-		obj := CreateOneTimeAll(resource, ctx, &category, user, nil)
-		itemList = append(itemList, obj)
+		obj := defaultTimeAll(user, &category)
+		itemList = append(itemList, *obj)
+		res = append(res, *obj)
+
+		if len(itemList) == 10_000 {
+			chn <- InsertJob{itemList, collection}
+			itemList = []interface{}{}
+		}
 	}
-	return itemList
+	if len(itemList) != 0 {
+		chn <- InsertJob{itemList, collection}
+	}
+	itemList = nil
+	return res
 }

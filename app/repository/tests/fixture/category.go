@@ -3,7 +3,7 @@ package fixture
 import (
 	"context"
 	"log"
-	"sync"
+	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
 
@@ -22,15 +22,8 @@ func CreateOneCategory(
 
 	if category == nil {
 		pos := int(1)
-		obj := model.Category{
-			UUUID:    GenUUID(),
-			UserUUID: user.NAME,
-			NAME:     genName(),
-			ICON:     genString(),
-			COLOR:    genString(),
-			ACTIVE:   true,
-			POSITION: &pos,
-		}
+		active := true
+		obj := defaultCategory(*user, &pos, &active)
 		category = &obj
 	}
 
@@ -51,12 +44,36 @@ func CreateOneCategory(
 	return res
 }
 
+func defaultCategory(user model.User, pos *int, active *bool) model.Category {
+
+	if active == nil {
+		active = func() *bool {
+			b := rand.Intn(2) == 0
+			return &b
+		}()
+	}
+	if pos == nil {
+		pos = new(int)
+		*pos = rand.Intn(1000)
+	}
+
+	obj := model.Category{
+		UUUID:    GenUUID(),
+		UserUUID: user.UUUID,
+		NAME:     genName(),
+		ICON:     genString(),
+		COLOR:    genString(),
+		POSITION: pos,
+		ACTIVE:   *active,
+	}
+	return obj
+}
+
 func CreateManyCategories(
 	resource *db.Resource,
 	ctx context.Context,
 	user *model.User,
 	amount *int,
-	wg *sync.WaitGroup,
 	channel chan<- InsertJob,
 ) []model.Category {
 	if user == nil {
@@ -68,21 +85,13 @@ func CreateManyCategories(
 	}
 
 	collection := resource.DB.Collection("Category")
-	batchSize := 10_000
+	batchSize := 1000
 
-	res := make([]model.Category, *amount)
-	itemList := make([]interface{}, batchSize)
+	res := make([]model.Category, 0)
+	itemList := make([]interface{}, 0)
 	for i := 0; i < *amount; i++ {
 		pos := int(i)
-		category := model.Category{
-			UUUID:    GenUUID(),
-			UserUUID: user.NAME,
-			NAME:     genName(),
-			ICON:     genString(),
-			COLOR:    genString(),
-			ACTIVE:   true,
-			POSITION: &pos,
-		}
+		category := defaultCategory(*user, &pos, nil)
 		itemList = append(itemList, category)
 		res = append(res, category)
 

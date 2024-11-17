@@ -56,15 +56,31 @@ func CreateManyTimeDay(
 	ctx context.Context,
 	user *model.User,
 	categoryList *[]model.Category,
+	chn chan InsertJob,
 ) []model.TimeDay {
 	if user == nil {
 		panic("You have to provide User")
 	}
 
-	itemList := make([]model.TimeDay, 0, len(*categoryList))
+	itemList := make([]interface{}, 0)
+	res := make([]model.TimeDay, 0)
+
+	collection := resource.DB.Collection("TimeDay")
+
 	for _, category := range *categoryList {
-		obj := CreateOneTimeDay(resource, ctx, user, &category, nil)
-		itemList = append(itemList, obj)
+		obj := defaultTimeDay(user, &category)
+		itemList = append(itemList, *obj)
+		res = append(res, *obj)
+
+		if len(itemList) == 10_000 {
+			chn <- InsertJob{itemList, collection}
+			itemList = []interface{}{}
+		}
+
 	}
-	return itemList
+	if len(itemList) != 0 {
+		chn <- InsertJob{itemList, collection}
+	}
+	itemList = nil
+	return res
 }

@@ -36,7 +36,7 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 	for job := range jobs {
 		_, err := job.collection.InsertMany(ctx, job.items)
 		if err != nil {
-			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection)
+			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection.Name())
 		}
 	}
 }
