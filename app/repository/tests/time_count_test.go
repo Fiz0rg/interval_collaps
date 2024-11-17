@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 	"time_app/app/repository"
@@ -44,11 +45,24 @@ func TestTimeCount(t *testing.T) {
 }
 
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
-	var categoryAmount int = 4
-	var intervalAmount int = 5
+	// Gorutin setup
+	var wg sync.WaitGroup
+	insertChannel := make(chan fixture.InsertJob, 10)
+
+	var categoryAmount int = 10_000
+	var intervalAmount int = 1_000_000
+
+	numWorkers := 4
+	for i := 0; i < numWorkers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			fixture.Worker(ctx, insertChannel)
+		}()
+	}
 
 	user := fixture.CreateUser(db, ctx)
-	categoryList := fixture.CreateManyCategories(db, ctx, &user, &categoryAmount)
+	categoryList := fixture.CreateManyCategories(db, ctx, &user, &categoryAmount, &wg, insertChannel)
 
 	arrangeIntervslList := fixture.CreateManyIntervals(db, ctx, &user, &categoryList, &intervalAmount)
 	arrangeTimeAllList := fixture.CreateManyTimeAll(db, ctx, &user, &categoryList)

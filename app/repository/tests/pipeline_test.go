@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 	"time_app/app/repository"
@@ -39,7 +40,16 @@ func genArrangeIntervalList(db *db.Resource, ctx context.Context, user model.Use
 	var categoryAmount = 4
 	var intervalAmount = 5
 
-	categoryList := fixture.CreateManyCategories(db, ctx, &user, &categoryAmount)
+	var wg sync.WaitGroup
+	insertChannel := make(chan fixture.InsertJob, 10)
+
+	numWorker := 4
+	for i := 0; i < numWorker; i++ {
+		defer wg.Done()
+		fixture.Worker(ctx, insertChannel)
+	}
+
+	categoryList := fixture.CreateManyCategories(db, ctx, &user, &categoryAmount, &wg, insertChannel)
 	rawIntervalList := fixture.CreateManyIntervals(db, ctx, &user, &categoryList, &intervalAmount)
 
 	filteredIntervals := filterIntervalsEqualPipeline(rawIntervalList)

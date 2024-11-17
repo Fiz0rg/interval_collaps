@@ -3,6 +3,7 @@ package fixture
 import (
 	"context"
 	"log"
+	"sync"
 	"time_app/app/repository/model"
 	"time_app/db"
 
@@ -55,6 +56,8 @@ func CreateManyCategories(
 	ctx context.Context,
 	user *model.User,
 	amount *int,
+	wg *sync.WaitGroup,
+	channel chan<- InsertJob,
 ) []model.Category {
 	if user == nil {
 		panic("User not provided")
@@ -63,13 +66,36 @@ func CreateManyCategories(
 		a := 4
 		amount = &a
 	}
-	itemList := make([]model.Category, 0, *amount)
 
+	collection := resource.DB.Collection("Category")
+	batchSize := 10_000
+
+	res := make([]model.Category, *amount)
+	itemList := make([]interface{}, batchSize)
 	for i := 0; i < *amount; i++ {
-		obj := CreateOneCategory(resource, ctx, user, nil)
-		itemList = append(itemList, obj)
-	}
+		pos := int(i)
+		category := model.Category{
+			UUUID:    GenUUID(),
+			UserUUID: user.NAME,
+			NAME:     genName(),
+			ICON:     genString(),
+			COLOR:    genString(),
+			ACTIVE:   true,
+			POSITION: &pos,
+		}
+		itemList = append(itemList, category)
+		res = append(res, category)
 
-	return itemList
+		if len(itemList) == batchSize {
+			channel <- InsertJob{collection: collection, items: itemList}
+			itemList = []interface{}{}
+		}
+	}
+	if len(itemList) != 0 {
+		channel <- InsertJob{collection: collection, items: itemList}
+	}
+	itemList = nil
+
+	return res
 
 }

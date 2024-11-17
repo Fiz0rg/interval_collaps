@@ -1,10 +1,13 @@
 package fixture
 
 import (
+	"context"
+	"log"
 	"time"
 
 	"github.com/brianvoe/gofakeit"
 	"github.com/google/uuid"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func GetTimeNow() int64 {
@@ -22,4 +25,18 @@ func genName() string {
 
 func genString() string {
 	return gofakeit.Letter()
+}
+
+type InsertJob struct {
+	items      []interface{}
+	collection *mongo.Collection
+}
+
+func Worker(ctx context.Context, jobs <-chan InsertJob) {
+	for job := range jobs {
+		_, err := job.collection.InsertMany(ctx, job.items)
+		if err != nil {
+			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection)
+		}
+	}
 }
