@@ -20,7 +20,7 @@ func updateTimeDayCollection(
 ) {
 	intervals = SplitIntervals(intervals)
 
-	batchSize := 30
+	batchSize := 500
 	updatesChanes := make(chan []mongo.WriteModel, 10)
 	errorChanel := make(chan error, 10)
 

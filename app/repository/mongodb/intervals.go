@@ -62,7 +62,7 @@ func deleteUnnecessaryIntervals(
 		}()
 	}
 
-	batchSize := 30
+	batchSize := 500
 
 	var deleteIntervals []mongo.WriteModel
 	for _, i := range intervals {
