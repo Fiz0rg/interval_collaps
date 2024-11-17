@@ -35,22 +35,25 @@ func NewCountTimeRepository(resource *db.Resource) CountTimeRepository {
 }
 
 func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
-	ctx, cancel := repository.InitContext(5 * time.Second)
+	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
 	intervals := repo.getIntervalRecords(ctx)
 
 	var wgUpdate sync.WaitGroup
-	updateTimeAllCollection(ctx, &wgUpdate, repo.timeAllCollection, intervals)
-	updateTimeDayCollection(ctx, &wgUpdate, repo.timeDayCollection, intervals)
+	var wgErr sync.WaitGroup
+
+	updateTimeAllCollection(ctx, &wgUpdate, &wgErr, repo.timeAllCollection, intervals)
+	updateTimeDayCollection(ctx, &wgUpdate, &wgErr, repo.timeDayCollection, intervals)
 	wgUpdate.Wait()
 
 	var wgDelete sync.WaitGroup
-	d := deleteUnnecessaryIntervals(ctx, &wgDelete, repo.intervalCollection, intervals)
+	d := deleteUnnecessaryIntervals(ctx, &wgDelete, &wgErr, repo.intervalCollection, intervals)
 	if d != nil {
 		log.Panicf("Fail operation by deleteUnnecessaryIntervals, %v", d)
 	}
 	wgDelete.Wait()
+	wgErr.Wait()
 
 	return nil
 }

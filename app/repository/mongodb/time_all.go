@@ -3,12 +3,13 @@ package mongodb
 import (
 	"context"
 	"fmt"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 	"sync"
 	"time_app/app/repository"
 	"time_app/app/repository/model"
+
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 func updateTimeAllPerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
@@ -25,10 +26,17 @@ func updateTimeAllPerformBulkWrite(ctx context.Context, collection *mongo.Collec
 
 func updateTimeAllCollection(
 	ctx context.Context,
-	wg *sync.WaitGroup,
+	wgUpdate *sync.WaitGroup,
+	wgErr *sync.WaitGroup,
 	timeAllCollection *mongo.Collection,
 	interals []model.Interval,
 ) {
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
+
 	userCategoryMap := make(map[string]model.UserCategory)
 
 	for _, i := range interals {
@@ -45,15 +53,23 @@ func updateTimeAllCollection(
 			userCategoryMap[key] = newItem
 		}
 	}
-	batchSize := 500
+	batchSize := 3000
 	updatesChannel := make(chan []mongo.WriteModel, 5)
 	errorUpdateChannel := make(chan error, 10)
 
+	wgErr.Add(1)
+	go func() {
+		defer wgErr.Done()
+		for err := range errorUpdateChannel {
+			logger.Printf("Error, %v\n", err)
+		}
+	}()
+
 	numUpdateWorkers := 2
 	for i := 0; i < numUpdateWorkers; i++ {
-		wg.Add(1)
+		wgUpdate.Add(1)
 		go func() {
-			defer wg.Done()
+			defer wgUpdate.Done()
 			for updateBatch := range updatesChannel {
 				updateTimeAllPerformBulkWrite(ctx, timeAllCollection, updateBatch, errorUpdateChannel)
 			}
@@ -79,20 +95,10 @@ func updateTimeAllCollection(
 		}
 	}
 
-	logger, logfile, err := repository.Logger()
-	if err != nil {
-		fmt.Printf("Failed to initialize logger: %v\n", err)
-	}
-	defer logfile.Close()
-	go func() {
-		for err := range errorUpdateChannel {
-			logger.Printf("Error: %v\n,", err)
-		}
-	}()
-
 	if len(updateTimeAll) > 0 {
 		updatesChannel <- updateTimeAll
 	}
 	close(updatesChannel)
+	wgUpdate.Wait()
 	close(errorUpdateChannel)
 }

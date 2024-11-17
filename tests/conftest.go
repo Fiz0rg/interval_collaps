@@ -41,12 +41,12 @@ func loadDatabaseConfig() DatabaseConfig {
 	}
 }
 
-func TestInitResource() (*db.Resource, error) { // хз норм ли так (папка не тестов)
+func TestInitResource() (*db.Resource, error) {
 	config, err_conf := LoadTestConfig()
 	if err_conf != nil {
 		log.Printf("Something wrong with config, %v", err_conf)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 
 	dbName := config.Database.MONGODB_DATABASE
 	dbPort := config.Database.MONGODB_PORT

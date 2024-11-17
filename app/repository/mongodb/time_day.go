@@ -3,6 +3,7 @@ package mongodb
 import (
 	"context"
 	"fmt"
+	"log"
 	"sync"
 	"time_app/app/repository"
 	"time_app/app/repository/model"
@@ -14,27 +15,45 @@ import (
 
 func updateTimeDayCollection(
 	ctx context.Context,
-	waitGroup *sync.WaitGroup,
+	wgUpdate *sync.WaitGroup,
+	wgError *sync.WaitGroup,
 	collection *mongo.Collection,
 	intervals []model.Interval,
 ) {
+	log.Print("TimeDAY START!")
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
+
 	intervals = SplitIntervals(intervals)
 
-	batchSize := 500
+	batchSize := 3000
 	updatesChanes := make(chan []mongo.WriteModel, 10)
 	errorChanel := make(chan error, 10)
+	log.Print("TimeDAY OPEN CHANNELS!")
 
 	numUpdateWorkers := 2
 	for i := 0; i < numUpdateWorkers; i++ {
-		waitGroup.Add(1)
+		wgUpdate.Add(1)
 		go func() {
-			defer waitGroup.Done()
+			defer wgUpdate.Done()
 			for updateBatch := range updatesChanes {
 				updateTimeDayPerformBulkWrite(ctx, collection, updateBatch, errorChanel)
 			}
 		}()
 	}
 
+	wgError.Add(1)
+	go func() {
+		defer wgError.Done()
+		for err := range errorChanel {
+			logger.Printf("Error, %v\n", err)
+		}
+	}()
+
+	log.Print("TimeDAY INIT WORKER!")
 	var updateTimeDay []mongo.WriteModel
 	for _, item := range intervals {
 		timeDayfilter := bson.M{
@@ -56,22 +75,14 @@ func updateTimeDayCollection(
 			updateTimeDay = nil
 		}
 	}
-
-	logger, logfile, err := repository.Logger()
-	if err != nil {
-		fmt.Printf("Failed to initialize logger: %v\n", err)
-	}
-	defer logfile.Close()
-	go func() {
-		for err := range errorChanel {
-			logger.Printf("Error: %v\n,", err)
-		}
-	}()
+	log.Print("TimeDAY END FOR RANGE!")
 
 	if len(updateTimeDay) > 0 {
 		updatesChanes <- updateTimeDay
 	}
+	log.Print("TimeDAY DONE!")
 	close(updatesChanes)
+	wgUpdate.Wait()
 	close(errorChanel)
 }
 

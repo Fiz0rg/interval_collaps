@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"log"
 	"sync"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ import (
 )
 
 func TestTimeCount(t *testing.T) {
-	ctx, cancel := repository.InitContext(5 * time.Second)
+	ctx, cancel := repository.InitContext(50 * time.Second)
 	defer cancel()
 	db := test_config.TestDB
 	require.NotNil(t, db, "Database connection should not be nil")
@@ -36,9 +37,10 @@ func TestTimeCount(t *testing.T) {
 
 	assert.Equal(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
 	assert.Equal(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
+	log.Printf("LENKA, %v", len(intervalListAfterCount))
 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
 
-	t.Cleanup(func() {
+	defer t.Cleanup(func() {
 		time.Sleep(10 * time.Microsecond)
 		test_config.CleanupTestData(db)
 	})
@@ -49,7 +51,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	var wg sync.WaitGroup
 	insertChannel := make(chan fixture.InsertJob, 10)
 
-	var categoryAmount int = 100
+	var categoryAmount int = 10000
 	var intervalAmount int = 100
 
 	numWorkers := 4
