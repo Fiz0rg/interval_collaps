@@ -38,11 +38,12 @@ func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
+	t := time.Now()
 	intervals := repo.getIntervalRecords(ctx)
+	log.Printf("HERE WE GO, %v", time.Since(t))
 
 	var wgUpdate sync.WaitGroup
 	var wgErr sync.WaitGroup
-
 	wgUpdate.Add(2)
 	go func() {
 		defer wgUpdate.Done()

@@ -9,26 +9,13 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
-
-func updateTimeAllPerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
-	if len(updates) > 0 {
-		bulkOpts := options.BulkWrite().SetOrdered(false)
-		_, err := collection.BulkWrite(ctx, updates, bulkOpts)
-		if err != nil {
-			errorChannel <- fmt.Errorf("bulk write error (timeall): %v", err)
-		} else {
-			fmt.Printf("TimeAll %d updates by intervals \n", len(updates))
-		}
-	}
-}
 
 func updateTimeAllCollection(
 	ctx context.Context,
 	wgUpdate *sync.WaitGroup,
 	wgErr *sync.WaitGroup,
-	timeAllCollection *mongo.Collection,
+	collection *mongo.Collection,
 	interals []model.Interval,
 ) {
 	logger, logfile, err := repository.Logger()
@@ -71,7 +58,7 @@ func updateTimeAllCollection(
 		go func() {
 			defer wgUpdate.Done()
 			for updateBatch := range updatesChannel {
-				updateTimeAllPerformBulkWrite(ctx, timeAllCollection, updateBatch, errorUpdateChannel)
+				updatePerformBulkWrite(ctx, collection, updateBatch, errorUpdateChannel)
 			}
 		}()
 	}

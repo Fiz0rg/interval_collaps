@@ -9,7 +9,6 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 func updateTimeDayCollection(
@@ -37,7 +36,7 @@ func updateTimeDayCollection(
 		go func() {
 			defer wgUpdate.Done()
 			for updateBatch := range updatesChanes {
-				updateTimeDayPerformBulkWrite(ctx, collection, updateBatch, errorChanel)
+				updatePerformBulkWrite(ctx, collection, updateBatch, errorChanel)
 			}
 		}()
 	}
@@ -77,16 +76,4 @@ func updateTimeDayCollection(
 	}
 	close(updatesChanes)
 	close(errorChanel)
-}
-
-func updateTimeDayPerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChanel chan<- error) {
-	if len(updates) > 0 {
-		bulkOpts := options.BulkWrite().SetOrdered(false)
-		_, err := collection.BulkWrite(ctx, updates, bulkOpts)
-		if err != nil {
-			errorChanel <- fmt.Errorf("bulk write err (timeday), %v", err)
-		} else {
-			fmt.Printf("Updated %d TimeDay by intervals (Bulk Write)\n", len(updates))
-		}
-	}
 }
