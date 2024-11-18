@@ -89,7 +89,7 @@ func CreateManyIntervals(
 			itemList = append(itemList, *obj)
 			res = append(res, *obj)
 
-			if len(itemList) == 10_000 {
+			if len(itemList) == 100_000 {
 				chn <- InsertJob{itemList, collection}
 				itemList = []interface{}{}
 			}

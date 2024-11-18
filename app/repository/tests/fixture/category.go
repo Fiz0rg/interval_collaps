@@ -85,7 +85,7 @@ func CreateManyCategories(
 	}
 
 	collection := resource.DB.Collection("Category")
-	batchSize := 1000
+	batchSize := 10_000
 
 	res := make([]model.Category, 0)
 	itemList := make([]interface{}, 0)
