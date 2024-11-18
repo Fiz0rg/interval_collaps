@@ -95,6 +95,7 @@ func CreateManyIntervals(
 			}
 		}
 	}
+
 	if len(itemList) != 0 {
 		chn <- InsertJob{itemList, collection}
 	}

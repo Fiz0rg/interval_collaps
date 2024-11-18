@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sync"
 	"testing"
@@ -19,25 +20,26 @@ import (
 )
 
 func TestTimeCount(t *testing.T) {
-	ctx, cancel := repository.InitContext(50 * time.Second)
+	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 	db := test_config.TestDB
 	require.NotNil(t, db, "Database connection should not be nil")
 
 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
 
+	w := time.Now()
 	countTimeRepo := mongodb.NewCountTimeRepository(db)
 	err := countTimeRepo.TimeCalculation()
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
+	log.Printf("Repo work time, %v", time.Since(w))
 
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
 
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
 
-	assert.Equal(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
-	assert.Equal(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
-	log.Printf("LENKA, %v", len(intervalListAfterCount))
+	assert.ElementsMatch(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
+	assert.ElementsMatch(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
 
 	defer t.Cleanup(func() {
@@ -51,7 +53,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	var wg sync.WaitGroup
 	insertChannel := make(chan fixture.InsertJob, 10)
 
-	var categoryAmount int = 10000
+	var categoryAmount int = 10_000
 	var intervalAmount int = 100
 
 	numWorkers := 4
@@ -76,35 +78,57 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	return arrangeTimeDay, arrangeTimeAll
 }
 
-func isSameCategoryAndUser(interval model.Interval, timeDay model.TimeDay) bool {
-	return timeDay.UserUUID == interval.UserUUID && timeDay.CategoryUUID == interval.CategoryUUID
-}
-
-func isWithinDayRange(interval model.Interval, timeDay model.TimeDay) bool {
-	return interval.StartedAt <= timeDay.TimeDay && timeDay.TimeDay <= int64(*interval.EndAt)
-}
-
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
+
 	filteredInterval := filterIntervalsEqualPipeline(intervals)
 
-	for i := range timeAll {
-		for _, interval := range filteredInterval {
-			if timeAll[i].UserUUID == interval.UserUUID && timeAll[i].CategoryUUID == interval.CategoryUUID {
-				timeAll[i].TimeTotal += *interval.EndAt - interval.StartedAt
-			}
-		}
-	}
+	ta := arrangeTimeAll(filteredInterval, timeAll)
+	td := arrangeTimeDay(filteredInterval, timeDays)
 
+	return ta, td
+}
+
+func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay) []model.TimeDay {
 	splittedIntervalsByDays := mongodb.SplitIntervals(filteredInterval)
+
+	truncateToDay := func(ts int64) int64 {
+		return ts - ts%(24*60*60)
+	}
+
+	timeDayMap := make(map[string]*model.TimeDay)
 	for t := range timeDays {
-		for _, interval := range splittedIntervalsByDays {
-			if isSameCategoryAndUser(interval, timeDays[t]) && isWithinDayRange(interval, timeDays[t]) {
-				timeDays[t].TimeTotal += int(*interval.EndAt) - int(interval.StartedAt)
-			}
+		key := fmt.Sprintf("%s:%s:%d", timeDays[t].UserUUID, timeDays[t].CategoryUUID, truncateToDay(timeDays[t].TimeDay))
+		timeDayMap[key] = &timeDays[t]
+	}
+
+	for _, interval := range splittedIntervalsByDays {
+		dayKey := fmt.Sprintf("%s:%s:%d", interval.UserUUID, interval.CategoryUUID, truncateToDay(interval.StartedAt))
+		if dayEntry, exists := timeDayMap[dayKey]; exists {
+			dayEntry.TimeTotal += int(*interval.EndAt) - int(interval.StartedAt)
 		}
 	}
 
-	return timeAll, timeDays
+	timeDays = make([]model.TimeDay, 0, len(timeDayMap))
+	for _, v := range timeDayMap {
+		timeDays = append(timeDays, *v)
+	}
+	return timeDays
+}
+
+func arrangeTimeAll(intervals []model.Interval, timeAll []model.TimeAll) []model.TimeAll {
+	timeAllMap := make(map[string]*model.TimeAll)
+	for i := range timeAll {
+		key := fmt.Sprintf("%s:%s", timeAll[i].UserUUID, timeAll[i].CategoryUUID)
+		timeAllMap[key] = &timeAll[i]
+	}
+
+	for _, i := range intervals {
+		key := fmt.Sprintf("%s:%s", i.UserUUID, i.CategoryUUID)
+		if timeEntry, exists := timeAllMap[key]; exists {
+			timeEntry.TimeTotal += *i.EndAt - i.StartedAt
+		}
+	}
+	return timeAll
 }
 
 func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.Interval {

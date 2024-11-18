@@ -7,6 +7,7 @@ import (
 
 	"github.com/brianvoe/gofakeit"
 	"github.com/google/uuid"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -40,5 +41,17 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 		} else {
 			log.Printf("Inserted %d in collection %v", len(job.items), job.collection.Name())
 		}
+	}
+}
+
+func createIndex(collection *mongo.Collection, keys ...string) {
+	indexModel := []mongo.IndexModel{}
+	for _, key := range keys {
+		k := bson.M{key: 1}
+		indexModel = append(indexModel, mongo.IndexModel{Keys: k})
+	}
+	_, err := collection.Indexes().CreateMany(context.TODO(), indexModel)
+	if err != nil {
+		log.Printf("Create index error, %v, in collection, %v", err, collection)
 	}
 }

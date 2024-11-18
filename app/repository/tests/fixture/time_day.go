@@ -76,11 +76,14 @@ func CreateManyTimeDay(
 			chn <- InsertJob{itemList, collection}
 			itemList = []interface{}{}
 		}
-
 	}
 	if len(itemList) != 0 {
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
+
+	indexItems := []string{"user_uuid", "category_uuid"}
+	createIndex(collection, indexItems...)
+
 	return res
 }

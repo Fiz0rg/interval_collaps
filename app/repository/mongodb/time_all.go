@@ -65,7 +65,7 @@ func updateTimeAllCollection(
 		}
 	}()
 
-	numUpdateWorkers := 2
+	numUpdateWorkers := 4
 	for i := 0; i < numUpdateWorkers; i++ {
 		wgUpdate.Add(1)
 		go func() {
@@ -99,6 +99,5 @@ func updateTimeAllCollection(
 		updatesChannel <- updateTimeAll
 	}
 	close(updatesChannel)
-	wgUpdate.Wait()
 	close(errorUpdateChannel)
 }

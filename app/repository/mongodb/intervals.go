@@ -35,9 +35,9 @@ func deleteIntervalsPerfomBulkWrite(ctx context.Context, collection *mongo.Colle
 		bulkOpt := options.BulkWrite().SetOrdered(false)
 		_, err := collection.BulkWrite(ctx, deletions, bulkOpt)
 		if err != nil {
-			errorDeleteChannel <- fmt.Errorf("BulkWrite error: %v", err)
+			errorDeleteChannel <- fmt.Errorf("BulkWrite interval error: %v", err)
 		} else {
-			fmt.Printf("Completed %d deleted intervals\n", len(deletions))
+			fmt.Print("Completed delete for batch intervals\n")
 		}
 	}
 }
@@ -58,7 +58,7 @@ func deleteUnnecessaryIntervals(
 	deleteChannel := make(chan []mongo.WriteModel, 5)
 	errorDeleteChannel := make(chan error, 10)
 
-	numDeleteWorkers := 6
+	numDeleteWorkers := 8
 	for i := 0; i < numDeleteWorkers; i++ {
 		wgDelete.Add(1)
 		go func() {
@@ -76,32 +76,33 @@ func deleteUnnecessaryIntervals(
 		}
 	}()
 
-	batchSize := 1000
+	batchSize := 100_000
 
 	var deleteIntervals []mongo.WriteModel
 	var uuidDelete []string
-
 	for _, i := range intervals {
 		uuidDelete = append(uuidDelete, i.UUID)
 
 		if len(uuidDelete) == batchSize {
-			filter := bson.M{"UUID": bson.M{"&in": uuidDelete}}
+			filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
 			stmt := mongo.NewDeleteManyModel().SetFilter(filter)
 			deleteIntervals = append(deleteIntervals, stmt)
-		}
-
-		if len(deleteChannel) == 100 {
 			deleteChannel <- deleteIntervals
-			deleteIntervals = nil
-			uuidDelete = nil
+
+			deleteIntervals = []mongo.WriteModel{}
+			uuidDelete = []string{}
+
 		}
+	}
+	if len(uuidDelete) > 0 {
+		filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
+		stmt := mongo.NewDeleteManyModel().SetFilter(filter)
+		deleteIntervals = append(deleteIntervals, stmt)
 	}
 
 	if len(deleteIntervals) > 0 {
 		deleteChannel <- deleteIntervals
 	}
-
-	log.Printf("LENKA REPO, %v", len(intervals))
 
 	close(deleteChannel)
 	close(errorDeleteChannel)

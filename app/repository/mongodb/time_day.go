@@ -3,7 +3,6 @@ package mongodb
 import (
 	"context"
 	"fmt"
-	"log"
 	"sync"
 	"time_app/app/repository"
 	"time_app/app/repository/model"
@@ -20,7 +19,6 @@ func updateTimeDayCollection(
 	collection *mongo.Collection,
 	intervals []model.Interval,
 ) {
-	log.Print("TimeDAY START!")
 	logger, logfile, err := repository.Logger()
 	if err != nil {
 		fmt.Printf("Failed to initialize logger: %v\n", err)
@@ -29,12 +27,11 @@ func updateTimeDayCollection(
 
 	intervals = SplitIntervals(intervals)
 
-	batchSize := 3000
+	batchSize := 5_000
 	updatesChanes := make(chan []mongo.WriteModel, 10)
 	errorChanel := make(chan error, 10)
-	log.Print("TimeDAY OPEN CHANNELS!")
 
-	numUpdateWorkers := 2
+	numUpdateWorkers := 4
 	for i := 0; i < numUpdateWorkers; i++ {
 		wgUpdate.Add(1)
 		go func() {
@@ -53,7 +50,6 @@ func updateTimeDayCollection(
 		}
 	}()
 
-	log.Print("TimeDAY INIT WORKER!")
 	var updateTimeDay []mongo.WriteModel
 	for _, item := range intervals {
 		timeDayfilter := bson.M{
@@ -75,14 +71,11 @@ func updateTimeDayCollection(
 			updateTimeDay = nil
 		}
 	}
-	log.Print("TimeDAY END FOR RANGE!")
 
 	if len(updateTimeDay) > 0 {
 		updatesChanes <- updateTimeDay
 	}
-	log.Print("TimeDAY DONE!")
 	close(updatesChanes)
-	wgUpdate.Wait()
 	close(errorChanel)
 }
 

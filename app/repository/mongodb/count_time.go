@@ -43,10 +43,18 @@ func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
 	var wgUpdate sync.WaitGroup
 	var wgErr sync.WaitGroup
 
-	updateTimeAllCollection(ctx, &wgUpdate, &wgErr, repo.timeAllCollection, intervals)
-	updateTimeDayCollection(ctx, &wgUpdate, &wgErr, repo.timeDayCollection, intervals)
-	wgUpdate.Wait()
+	wgUpdate.Add(2)
+	go func() {
+		defer wgUpdate.Done()
+		updateTimeAllCollection(ctx, &wgUpdate, &wgErr, repo.timeAllCollection, intervals)
+	}()
 
+	go func() {
+		defer wgUpdate.Done()
+		updateTimeDayCollection(ctx, &wgUpdate, &wgErr, repo.timeDayCollection, intervals)
+	}()
+
+	wgUpdate.Wait()
 	var wgDelete sync.WaitGroup
 	d := deleteUnnecessaryIntervals(ctx, &wgDelete, &wgErr, repo.intervalCollection, intervals)
 	if d != nil {
