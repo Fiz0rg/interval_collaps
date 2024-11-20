@@ -25,10 +25,13 @@ func TestTimeCount(t *testing.T) {
 	db := test_config.TestDB
 	require.NotNil(t, db, "Database connection should not be nil")
 
+	log.Print("Arrange setup data")
 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
 
 	w := time.Now()
+
 	countTimeRepo := mongodb.NewCountTimeRepository(db)
+	log.Print("REPO START")
 	err := countTimeRepo.TimeCalculation()
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	log.Printf("Repo work time, %v", time.Since(w))

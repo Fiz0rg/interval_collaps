@@ -38,8 +38,6 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 		_, err := job.collection.InsertMany(ctx, job.items)
 		if err != nil {
 			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection.Name())
-		} else {
-			log.Printf("Inserted %d in collection %v", len(job.items), job.collection.Name())
 		}
 	}
 }

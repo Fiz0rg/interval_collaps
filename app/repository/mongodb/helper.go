@@ -3,10 +3,46 @@ package mongodb
 import (
 	"context"
 	"fmt"
+	"log"
+	"sync"
+	"time_app/app/repository/model"
 
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, intervals []model.Interval) {
+	if len(intervals) == 0 {
+		return
+	}
+
+	var wg sync.WaitGroup
+	var wgErr sync.WaitGroup
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		updateTimeAllCollection(ctx, &wg, &wgErr, repo.timeAllCollection, intervals)
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		updateTimeDayCollection(ctx, &wg, &wgErr, repo.timeDayCollection, intervals)
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		err := deleteUnnecessaryIntervals(ctx, &wg, &wgErr, repo.intervalCollection, intervals)
+		if err != nil {
+			log.Printf("Fail operation by deleteUnnecessaryIntervals, %v", err)
+		}
+	}()
+
+	wg.Wait()
+	wgErr.Wait()
+}
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
 	if len(updates) > 0 {
@@ -16,8 +52,6 @@ func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, u
 		c := collection.Name()
 		if err != nil {
 			errorChannel <- fmt.Errorf("bulkWrite update error %v collection: %v", c, err)
-		} else {
-			fmt.Printf("Collection %v updates by %d intervals \n", c, len(updates))
 		}
 	}
 }
@@ -30,8 +64,6 @@ func deletePerfomBulkWrite(ctx context.Context, collection *mongo.Collection, de
 		c := collection.Name()
 		if err != nil {
 			errorDeleteChannel <- fmt.Errorf("BulkWrite delete %v collection error: %v", c, err)
-		} else {
-			fmt.Printf("Completed delete for batch %v collection\n", c)
 		}
 	}
 }

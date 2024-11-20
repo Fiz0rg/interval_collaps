@@ -14,32 +14,52 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) []model.Interval {
+func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
 	pipeline := FormPipeline()
-	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline)
-
+	opts := options.Aggregate().SetBatchSize(int32(50_000))
+	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
-		log.Printf("Get interval method error, %v", err)
+		log.Printf("(MAKE IT IN LOGGER NEXT) Get interval method error, %v", err)
+		return err
+	}
+	defer cursor.Close(ctx)
+
+	var wg sync.WaitGroup
+	workers := 6
+	batchChan := make(chan []model.Interval, workers)
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for batch := range batchChan {
+				intervalCollapsing(repo, ctx, batch)
+			}
+		}()
 	}
 
-	var res []model.Interval
-	err = cursor.All(ctx, &res)
-	if err != nil {
-		log.Printf("Error in decode result from interval collection, %v", err)
-	}
-	return res
-}
+	intervalBatch := make([]model.Interval, 0)
+	intervalBatchSize := 100_000
+	for cursor.Next(ctx) {
+		var interval model.Interval
+		if err := cursor.Decode(&interval); err != nil {
+			log.Printf("(MAKE IT IN LOGGER NEXT) Err decode, %v", err)
+		}
+		intervalBatch = append(intervalBatch, interval)
 
-func deleteIntervalsPerfomBulkWrite(ctx context.Context, collection *mongo.Collection, deletions []mongo.WriteModel, errorDeleteChannel chan error) {
-	if len(deletions) > 0 {
-		bulkOpt := options.BulkWrite().SetOrdered(false)
-		_, err := collection.BulkWrite(ctx, deletions, bulkOpt)
-		if err != nil {
-			errorDeleteChannel <- fmt.Errorf("BulkWrite interval error: %v", err)
-		} else {
-			fmt.Print("Completed delete for batch intervals\n")
+		if len(intervalBatch) == intervalBatchSize {
+			batchChan <- intervalBatch
+			intervalBatch = nil
 		}
 	}
+
+	if len(intervalBatch) > 0 {
+		batchChan <- intervalBatch
+	}
+
+	close(batchChan)
+	wg.Wait()
+	return nil
 }
 
 func deleteUnnecessaryIntervals(
@@ -64,7 +84,7 @@ func deleteUnnecessaryIntervals(
 		go func() {
 			defer wgDelete.Done()
 			for deleteBatch := range deleteChannel {
-				deleteIntervalsPerfomBulkWrite(ctx, interval_collection, deleteBatch, errorDeleteChannel)
+				deletePerfomBulkWrite(ctx, interval_collection, deleteBatch, errorDeleteChannel)
 			}
 		}()
 	}
