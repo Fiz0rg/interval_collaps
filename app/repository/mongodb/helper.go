@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"time"
 	"time_app/app/repository/model"
 
 	"go.mongodb.org/mongo-driver/mongo"
@@ -46,6 +47,7 @@ func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, inte
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
 	if len(updates) > 0 {
+		t := time.Now()
 		bulkOpts := options.BulkWrite().SetOrdered(false)
 		_, err := collection.BulkWrite(ctx, updates, bulkOpts)
 
@@ -53,6 +55,7 @@ func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, u
 		if err != nil {
 			errorChannel <- fmt.Errorf("bulkWrite update error %v collection: %v", c, err)
 		}
+		log.Printf("Time for update collection %v, %v", collection.Name(), time.Since(t))
 	}
 }
 

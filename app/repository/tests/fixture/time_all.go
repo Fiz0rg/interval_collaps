@@ -82,5 +82,6 @@ func CreateManyTimeAll(
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
+
 	return res
 }

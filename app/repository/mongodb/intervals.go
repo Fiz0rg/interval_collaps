@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"runtime"
 	"sync"
 	"time"
 	"time_app/app/repository"
@@ -16,7 +17,7 @@ import (
 
 func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
 	pipeline := FormPipeline()
-	opts := options.Aggregate().SetBatchSize(int32(50_000))
+	opts := options.Aggregate().SetBatchSize(int32(100_000))
 	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
 		log.Printf("(MAKE IT IN LOGGER NEXT) Get interval method error, %v", err)
@@ -25,7 +26,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 	defer cursor.Close(ctx)
 
 	var wg sync.WaitGroup
-	workers := 6
+	workers := runtime.NumCPU() - 2
 	batchChan := make(chan []model.Interval, workers)
 
 	for i := 0; i < workers; i++ {
@@ -40,6 +41,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 
 	intervalBatch := make([]model.Interval, 0)
 	intervalBatchSize := 100_000
+	t := time.Now()
 	for cursor.Next(ctx) {
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
@@ -48,8 +50,10 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 		intervalBatch = append(intervalBatch, interval)
 
 		if len(intervalBatch) == intervalBatchSize {
+			log.Printf("INTERVAL GET, %v", time.Since(t))
 			batchChan <- intervalBatch
 			intervalBatch = nil
+			t = time.Now()
 		}
 	}
 

@@ -40,7 +40,7 @@ func updateTimeAllCollection(
 			userCategoryMap[key] = newItem
 		}
 	}
-	batchSize := 3000
+	batchSize := 10_000
 	updatesChannel := make(chan []mongo.WriteModel, 5)
 	errorUpdateChannel := make(chan error, 10)
 
