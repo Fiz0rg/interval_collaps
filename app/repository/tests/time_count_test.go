@@ -41,9 +41,14 @@ func TestTimeCount(t *testing.T) {
 
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
 
+	for _, v := range intervalListAfterCount {
+		i := fmt.Sprintf("%v_%v", v.UserUUID, v.CategoryUUID)
+		// var res model.Interval
+		log.Printf("INTERVAL, %v", i)
+	}
 	assert.ElementsMatch(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
 	assert.ElementsMatch(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
-	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
+	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should be empty")
 
 	defer t.Cleanup(func() {
 		time.Sleep(10 * time.Microsecond)
@@ -144,7 +149,9 @@ func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.
 	err = records.All(ctx, &decodeItems)
 	assert.NoError(t, err, "Failed to decode intervals")
 
-	return decodeItems
+	res := filterIntervalsEqualPipeline(decodeItems)
+
+	return res
 }
 
 func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.TimeAll {

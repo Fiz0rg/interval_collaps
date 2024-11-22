@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"runtime"
+	"sort"
 	"sync"
 	"time"
 	"time_app/app/repository"
@@ -16,6 +17,7 @@ import (
 )
 
 func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
+	t := time.Now()
 	pipeline := FormPipeline()
 	opts := options.Aggregate().SetBatchSize(int32(100_000))
 	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
@@ -40,30 +42,66 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 	}
 
 	intervalBatch := make([]model.Interval, 0)
+	reserveList := make([]model.Interval, 0)
+	reserve := make([]model.Interval, 0)
+
 	intervalBatchSize := 100_000
-	t := time.Now()
+
 	for cursor.Next(ctx) {
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
 			log.Printf("(MAKE IT IN LOGGER NEXT) Err decode, %v", err)
+			continue
 		}
 		intervalBatch = append(intervalBatch, interval)
 
 		if len(intervalBatch) == intervalBatchSize {
-			log.Printf("INTERVAL GET, %v", time.Since(t))
+			intervalBatch, reserve = ExcludeOneInterval(intervalBatch)
+			reserveList = append(reserveList, reserve...)
 			batchChan <- intervalBatch
+			reserve = nil
 			intervalBatch = nil
-			t = time.Now()
 		}
 	}
 
-	if len(intervalBatch) > 0 {
+	if len(intervalBatch) > 0 || len(reserveList) > 0 {
+		intervalBatch = append(intervalBatch, reserveList...)
+		intervalBatch, _ = ExcludeOneInterval(intervalBatch)
 		batchChan <- intervalBatch
 	}
 
 	close(batchChan)
 	wg.Wait()
 	return nil
+}
+
+func ExcludeOneInterval(intervalBatch []model.Interval) ([]model.Interval, []model.Interval) {
+	intervalMap := make(map[string][]model.Interval)
+	reserve := make([]model.Interval, 0)
+	for _, i := range intervalBatch {
+		key := fmt.Sprintf("%v:%v", i.UserUUID, i.CategoryUUID)
+		intervalMap[key] = append(intervalMap[key], i)
+	}
+
+	for key, value := range intervalMap {
+		if len(value) == 1 {
+			reserve = append(reserve, value...)
+			delete(intervalMap, key)
+		} else if len(value) > 1 {
+			sort.Slice(value, func(i, j int) bool {
+				return value[i].StartedAt < value[j].StartedAt
+			})
+			reserve = append(reserve, value[:len(value)-1]...)
+			intervalMap[key] = value[:len(value)-1]
+		}
+	}
+
+	res := make([]model.Interval, 0)
+	for _, i := range intervalMap {
+		res = append(res, i...)
+	}
+
+	return res, reserve
 }
 
 func deleteUnnecessaryIntervals(
@@ -166,52 +204,6 @@ func FormPipeline() mongo.Pipeline {
 			{Key: "$match", Value: bson.D{
 				{Key: "end_at", Value: bson.D{{Key: "$ne", Value: nil}}},
 			}},
-		},
-		// Stage 2: Sort by user_uuid, category_uuid, and started_at
-		{
-			{Key: "$sort", Value: bson.D{
-				{Key: "user_uuid", Value: 1},
-				{Key: "category_uuid", Value: 1},
-				{Key: "started_at", Value: 1},
-			}},
-		},
-		// Stage 3: Group and collect records per user_uuid and category_uuid
-		{
-			{Key: "$group", Value: bson.D{
-				{Key: "_id", Value: bson.D{
-					{Key: "user_uuid", Value: "$user_uuid"},
-					{Key: "category_uuid", Value: "$category_uuid"},
-				}},
-				{Key: "records", Value: bson.D{{Key: "$push", Value: "$$ROOT"}}},
-			}},
-		},
-		// Stage 4: Filter groups with more than one record
-		{
-			{Key: "$match", Value: bson.D{
-				{Key: "records.1", Value: bson.D{{Key: "$exists", Value: true}}},
-			}},
-		},
-		// Stage 5: Slice to exclude the last record
-		{
-			{Key: "$project", Value: bson.D{
-				{Key: "records", Value: bson.D{
-					{Key: "$slice", Value: bson.A{
-						"$records",
-						bson.D{{Key: "$subtract", Value: bson.A{
-							bson.D{{Key: "$size", Value: "$records"}},
-							1,
-						}}},
-					}},
-				}},
-			}},
-		},
-		// Stage 6: Unwind records
-		{
-			{Key: "$unwind", Value: "$records"},
-		},
-		// Stage 7: Return records
-		{
-			{Key: "$replaceRoot", Value: bson.D{{Key: "newRoot", Value: "$records"}}},
 		},
 	}
 	return pipeline

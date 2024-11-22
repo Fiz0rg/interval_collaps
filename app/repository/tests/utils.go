@@ -5,7 +5,7 @@ import (
 	"time_app/app/repository/model"
 )
 
-// Equal filter for interval repo pipeline
+// Exclude one interval for every category for every user
 func filterIntervalsEqualPipeline(rawIntervalList []model.Interval) []model.Interval {
 	intervalMap := make(map[string][]model.Interval)
 	for _, interval := range rawIntervalList {
@@ -15,13 +15,20 @@ func filterIntervalsEqualPipeline(rawIntervalList []model.Interval) []model.Inte
 		}
 	}
 
-	var result []model.Interval
-	for _, intervals := range intervalMap {
-		sort.Slice(intervals, func(i, j int) bool {
-			return intervals[i].StartedAt < intervals[j].StartedAt
-		})
-
-		result = append(result, intervals[:len(intervals)-1]...)
+	for key, value := range intervalMap {
+		if len(value) == 1 {
+			delete(intervalMap, key)
+		} else if len(value) > 1 {
+			sort.Slice(value, func(i, j int) bool {
+				return value[i].StartedAt < value[j].StartedAt
+			})
+			intervalMap[key] = value[:len(value)-1]
+		}
 	}
-	return result
+
+	res := make([]model.Interval, 0)
+	for _, i := range intervalMap {
+		res = append(res, i...)
+	}
+	return res
 }
