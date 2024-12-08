@@ -11,6 +11,7 @@ import (
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/mongo/writeconcern"
 )
 
 type config struct {
@@ -53,8 +54,10 @@ func TestInitResource() (*db.Resource, error) {
 	dbHost := config.Database.MONGODB_HOST
 
 	URI := fmt.Sprintf("mongodb://%s:%s/authSource=%s&retryWrites=true&w=majority", dbHost, dbPort, dbName)
+	wc := &writeconcern.WriteConcern{W: 1}
+	clientOpts := options.Client().ApplyURI(URI).SetWriteConcern(wc)
 
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(URI))
+	client, err := mongo.Connect(ctx, clientOpts)
 
 	if err != nil {
 		log.Fatalf("Failed to connect to MongoDB: %v", err)

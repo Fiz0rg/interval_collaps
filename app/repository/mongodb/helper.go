@@ -12,37 +12,32 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, intervals []model.Interval) {
+func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *sync.WaitGroup, wgErr *sync.WaitGroup, intervals []model.Interval) {
 	if len(intervals) == 0 {
 		return
 	}
 
-	var wg sync.WaitGroup
-	var wgErr sync.WaitGroup
-
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		updateTimeAllCollection(ctx, &wg, &wgErr, repo.timeAllCollection, intervals)
+		updateTimeAllCollection(ctx, wg, wgErr, repo.timeAllCollection, intervals)
 	}()
 
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		updateTimeDayCollection(ctx, &wg, &wgErr, repo.timeDayCollection, intervals)
+		updateTimeDayCollection(ctx, wg, wgErr, repo.timeDayCollection, intervals)
 	}()
 
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		err := deleteUnnecessaryIntervals(ctx, &wg, &wgErr, repo.intervalCollection, intervals)
+		err := deleteUnnecessaryIntervals(ctx, wg, wgErr, repo.intervalCollection, intervals)
 		if err != nil {
 			log.Printf("Fail operation by deleteUnnecessaryIntervals, %v", err)
 		}
 	}()
 
-	wg.Wait()
-	wgErr.Wait()
 }
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
@@ -54,19 +49,23 @@ func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, u
 		c := collection.Name()
 		if err != nil {
 			errorChannel <- fmt.Errorf("bulkWrite update error %v collection: %v", c, err)
+		} else {
+			log.Printf("COLLECTION %v UPDATED time = %v", collection.Name(), time.Since(t))
 		}
-		log.Printf("Time for update collection %v, %v", collection.Name(), time.Since(t))
 	}
 }
 
 func deletePerfomBulkWrite(ctx context.Context, collection *mongo.Collection, deletions []mongo.WriteModel, errorDeleteChannel chan error) {
 	if len(deletions) > 0 {
+		t := time.Now()
 		bulkOpt := options.BulkWrite().SetOrdered(false)
 		_, err := collection.BulkWrite(ctx, deletions, bulkOpt)
 
 		c := collection.Name()
 		if err != nil {
 			errorDeleteChannel <- fmt.Errorf("BulkWrite delete %v collection error: %v", c, err)
+		} else {
+			log.Printf("COLLECTION %v DELETED time = %v", collection.Name(), time.Since(t))
 		}
 	}
 }

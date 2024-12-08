@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 	"time_app/app/repository"
 	"time_app/app/repository/model"
 
@@ -26,20 +27,17 @@ func updateTimeDayCollection(
 
 	intervals = SplitIntervals(intervals)
 
-	batchSize := 10_000
-	updatesChanes := make(chan []mongo.WriteModel, 10)
+	batchSize := 5_000
+	updatesChanes := make(chan []mongo.WriteModel, 5)
 	errorChanel := make(chan error, 10)
 
-	numUpdateWorkers := 4
-	for i := 0; i < numUpdateWorkers; i++ {
-		wgUpdate.Add(1)
-		go func() {
-			defer wgUpdate.Done()
-			for updateBatch := range updatesChanes {
-				updatePerformBulkWrite(ctx, collection, updateBatch, errorChanel)
-			}
-		}()
-	}
+	wgUpdate.Add(1)
+	go func() {
+		defer wgUpdate.Done()
+		for updateBatch := range updatesChanes {
+			updatePerformBulkWrite(ctx, collection, updateBatch, errorChanel)
+		}
+	}()
 
 	wgError.Add(1)
 	go func() {
@@ -50,19 +48,38 @@ func updateTimeDayCollection(
 	}()
 
 	var updateTimeDay []mongo.WriteModel
-	for _, item := range intervals {
-		timeDayfilter := bson.M{
+	userTimeDays := make(map[string]model.TimeDay)
+	for _, interval := range intervals {
+		t := time.Unix(interval.StartedAt, 0)
+		year, month, day := t.Date()
+		key := fmt.Sprintf("%v:%v:%v:%v:%v", interval.UserUUID, interval.CategoryUUID, year, month, day)
+
+		if item, exist := userTimeDays[key]; exist {
+			item.TimeTotal += int(*interval.EndAt - interval.StartedAt)
+			userTimeDays[key] = item
+		} else {
+			td := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+			timeDay := td.Unix()
+			newItem := model.TimeDay{
+				UserUUID:     item.UserUUID,
+				CategoryUUID: item.CategoryUUID,
+				TimeDay:      timeDay,
+				TimeTotal:    int(*interval.EndAt - interval.StartedAt),
+			}
+			userTimeDays[key] = newItem
+		}
+	}
+
+	for _, item := range userTimeDays {
+		filter := bson.M{
 			"user_uuid":     item.UserUUID,
 			"category_uuid": item.CategoryUUID,
-			"time_day": bson.M{
-				"$gte": item.StartedAt,
-				"$lte": item.EndAt,
-			},
+			"time_day":      item.TimeDay,
 		}
 		update := bson.M{
-			"$inc": bson.M{"time_total": *item.EndAt - item.StartedAt},
+			"$inc": bson.M{"time_total": item.TimeTotal},
 		}
-		updateRequest := mongo.NewUpdateOneModel().SetFilter(timeDayfilter).SetUpdate(update).SetUpsert(true)
+		updateRequest := mongo.NewUpdateOneModel().SetFilter(filter).SetUpdate(update).SetUpsert(true)
 		updateTimeDay = append(updateTimeDay, updateRequest)
 
 		if len(updateTimeDay) == batchSize {

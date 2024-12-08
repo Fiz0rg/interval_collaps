@@ -20,7 +20,7 @@ func updateTimeAllCollection(
 ) {
 	logger, logfile, err := repository.Logger()
 	if err != nil {
-		fmt.Printf("Failed to initialize logger: %v\n", err)
+		fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
 	}
 	defer logfile.Close()
 
@@ -40,8 +40,8 @@ func updateTimeAllCollection(
 			userCategoryMap[key] = newItem
 		}
 	}
-	batchSize := 10_000
-	updatesChannel := make(chan []mongo.WriteModel, 5)
+	batchSize := 5_000
+	updatesChannel := make(chan []mongo.WriteModel, 3)
 	errorUpdateChannel := make(chan error, 10)
 
 	wgErr.Add(1)
@@ -52,16 +52,13 @@ func updateTimeAllCollection(
 		}
 	}()
 
-	numUpdateWorkers := 4
-	for i := 0; i < numUpdateWorkers; i++ {
-		wgUpdate.Add(1)
-		go func() {
-			defer wgUpdate.Done()
-			for updateBatch := range updatesChannel {
-				updatePerformBulkWrite(ctx, collection, updateBatch, errorUpdateChannel)
-			}
-		}()
-	}
+	wgUpdate.Add(1)
+	go func() {
+		defer wgUpdate.Done()
+		for updateBatch := range updatesChannel {
+			updatePerformBulkWrite(ctx, collection, updateBatch, errorUpdateChannel)
+		}
+	}()
 
 	var updateTimeAll []mongo.WriteModel
 	for _, item := range userCategoryMap {
