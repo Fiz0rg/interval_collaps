@@ -26,10 +26,8 @@ func TestTimeCount(t *testing.T) {
 	require.NotNil(t, db, "Database connection should not be nil")
 
 	defer t.Cleanup(func() {
-		log.Print("START CLEANUP")
 		time.Sleep(10 * time.Microsecond)
 		test_config.CleanupTestData(db)
-		log.Print("END CLEANUP")
 	})
 
 	log.Print("Arrange setup data")
@@ -43,18 +41,31 @@ func TestTimeCount(t *testing.T) {
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	log.Printf("Repo work time, %v", time.Since(w))
 
-	log.Print("TIMEALL GET")
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
-	log.Print("DAY GET")
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
-	log.Print("INTERVAL RECORDS GET")
+
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
-	log.Print("ASSERT 111111111111")
-	assert.ElementsMatch(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
+
+	log.Print("ASSERT 111111111111111111111")
+	checkTimeAll(t, expectedTimeAll, resultTimeAll)
+
 	log.Print("ASSERT 2222222222222222222222")
-	assert.ElementsMatch(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
+	checkTimeDay(t, expectedTimeDay, resultTimeDay)
+
 	log.Print("ASSERT 33333333333333333333")
 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
+}
+
+func checkTimeDay(t *testing.T, expectedTimeDay []model.TimeDay, resultTimeDay []model.TimeDay) {
+	check, expected, result := checkEqualTimeDay(expectedTimeDay, resultTimeDay)
+	errString := fmt.Sprintf("TIMEDAY Exepcted %v not equal with result %v", expected, result)
+	assert.Equal(t, check, true, errString)
+}
+
+func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) {
+	check, expected, result := checkEqualTimeAll(expectedTimeAll, resultTimeAll)
+	errString := fmt.Sprintf("TIMEALL Exepcted %v not equal with result %v", expected, result)
+	assert.Equal(t, true, check, errString)
 }
 
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
@@ -93,9 +104,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	wg.Add(1)
 	go func() {
 		defer func() {
-			log.Print("CLOSE INTERVALS")
 			wg.Done()
-			log.Print("CLOSE INTERVALS")
 		}()
 		intervals := fixture.CreateIntervalsFromJSON(db, insertChannel, intervalData)
 		intervalsChannel <- intervals
@@ -103,9 +112,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	wg.Add(1)
 	go func() {
 		defer func() {
-			log.Print("CLOSE TIMEALL")
 			wg.Done()
-			log.Print("CLOSE TIMEALL")
 		}()
 		timeAll := fixture.CreateManyTimeAll(db, ctx, &users, &categoryList, insertChannel)
 		timeAllChannel <- timeAll
@@ -113,9 +120,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	wg.Add(1)
 	go func() {
 		defer func() {
-			log.Print("CLOSE DAY")
 			wg.Done()
-			log.Print("CLOSE DAY")
 		}()
 		timeDay := fixture.CreateManyTimeDay(db, ctx, &users, &categoryList, insertChannel)
 		timeDayChannel <- timeDay
@@ -125,9 +130,7 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	arrangeTimeAllList := <-timeAllChannel
 	arrangeTimeDayList := <-timeDayChannel
 	close(insertChannel)
-	log.Print("WAIT")
 	wg.Wait()
-	log.Print("NEXT")
 	users = nil
 	categoryList = nil
 	arrangeTimeAll, arrangeTimeDay := getArrangeResult(arrangeIntervslList, arrangeTimeAllList, arrangeTimeDayList)
@@ -137,7 +140,6 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 }
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
-	log.Print("GETARRANGERESULT")
 	filteredInterval := filterIntervalsEqualPipeline(intervals)
 
 	ta := arrangeTimeAll(filteredInterval, timeAll)
