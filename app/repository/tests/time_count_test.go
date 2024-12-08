@@ -25,6 +25,13 @@ func TestTimeCount(t *testing.T) {
 	db := test_config.TestDB
 	require.NotNil(t, db, "Database connection should not be nil")
 
+	defer t.Cleanup(func() {
+		log.Print("START CLEANUP")
+		time.Sleep(10 * time.Microsecond)
+		test_config.CleanupTestData(db)
+		log.Print("END CLEANUP")
+	})
+
 	log.Print("Arrange setup data")
 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
 
@@ -36,30 +43,39 @@ func TestTimeCount(t *testing.T) {
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	log.Printf("Repo work time, %v", time.Since(w))
 
+	log.Print("TIMEALL GET")
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
+	log.Print("DAY GET")
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
-
+	log.Print("INTERVAL RECORDS GET")
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
-
+	log.Print("ASSERT 111111111111")
 	assert.ElementsMatch(t, expectedTimeAll, resultTimeAll, "TimeAll missmatch")
+	log.Print("ASSERT 2222222222222222222222")
 	assert.ElementsMatch(t, expectedTimeDay, resultTimeDay, "TimeDay missmatch")
+	log.Print("ASSERT 33333333333333333333")
 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
-
-	defer t.Cleanup(func() {
-		time.Sleep(10 * time.Microsecond)
-		test_config.CleanupTestData(db)
-	})
 }
 
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
 	// Gorutin setup
 	var wg sync.WaitGroup
-	insertChannel := make(chan fixture.InsertJob, 10)
+	insertChannel := make(chan fixture.InsertJob, 40)
 
-	var categoryAmount int = 10_000
-	var intervalAmount int = 100
+	intervalData, err := readFile("timeappdb.Interval500_20_280_v2.json")
+	if err != nil {
+		log.Printf("Err read file intervals, %v", err)
+	}
+	categoryData, err := readFile("timeappdb.Category500_20_280_v2.json")
+	if err != nil {
+		log.Printf("Err read file for category, %v", err)
+	}
+	userData, err := readFile("timeappdb.User500_20_280_v2.json")
+	if err != nil {
+		log.Printf("Err read file user, %v", err)
+	}
 
-	numWorkers := 4
+	numWorkers := 8
 	for i := 0; i < numWorkers; i++ {
 		wg.Add(1)
 		go func() {
@@ -68,21 +84,60 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 		}()
 	}
 
-	user := fixture.CreateUser(db, ctx)
-	categoryList := fixture.CreateManyCategories(db, ctx, &user, &categoryAmount, insertChannel)
+	intervalsChannel := make(chan []model.Interval)
+	timeAllChannel := make(chan []model.TimeAll)
+	timeDayChannel := make(chan []model.TimeDay)
 
-	arrangeIntervslList := fixture.CreateManyIntervals(db, ctx, &user, &categoryList, &intervalAmount, insertChannel)
-	arrangeTimeAllList := fixture.CreateManyTimeAll(db, ctx, &user, &categoryList, insertChannel)
-	arrangeTimeDayList := fixture.CreateManyTimeDay(db, ctx, &user, &categoryList, insertChannel)
+	users := fixture.CreateUserFromJSON(db, insertChannel, userData)
+	categoryList := fixture.CreateCategoryFromJSON(db, insertChannel, categoryData)
+	wg.Add(1)
+	go func() {
+		defer func() {
+			log.Print("CLOSE INTERVALS")
+			wg.Done()
+			log.Print("CLOSE INTERVALS")
+		}()
+		intervals := fixture.CreateIntervalsFromJSON(db, insertChannel, intervalData)
+		intervalsChannel <- intervals
+	}()
+	wg.Add(1)
+	go func() {
+		defer func() {
+			log.Print("CLOSE TIMEALL")
+			wg.Done()
+			log.Print("CLOSE TIMEALL")
+		}()
+		timeAll := fixture.CreateManyTimeAll(db, ctx, &users, &categoryList, insertChannel)
+		timeAllChannel <- timeAll
+	}()
+	wg.Add(1)
+	go func() {
+		defer func() {
+			log.Print("CLOSE DAY")
+			wg.Done()
+			log.Print("CLOSE DAY")
+		}()
+		timeDay := fixture.CreateManyTimeDay(db, ctx, &users, &categoryList, insertChannel)
+		timeDayChannel <- timeDay
+	}()
 
-	arrangeTimeAll, arrangeTimeDay := getArrangeResult(arrangeIntervslList, arrangeTimeAllList, arrangeTimeDayList)
+	arrangeIntervslList := <-intervalsChannel
+	arrangeTimeAllList := <-timeAllChannel
+	arrangeTimeDayList := <-timeDayChannel
 	close(insertChannel)
+	log.Print("WAIT")
 	wg.Wait()
+	log.Print("NEXT")
+	users = nil
+	categoryList = nil
+	arrangeTimeAll, arrangeTimeDay := getArrangeResult(arrangeIntervslList, arrangeTimeAllList, arrangeTimeDayList)
+	arrangeIntervslList = nil
+
 	return arrangeTimeDay, arrangeTimeAll
 }
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
-
+	log.Print("GETARRANGERESULT")
 	filteredInterval := filterIntervalsEqualPipeline(intervals)
 
 	ta := arrangeTimeAll(filteredInterval, timeAll)

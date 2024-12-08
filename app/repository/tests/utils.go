@@ -1,6 +1,12 @@
 package test
 
 import (
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"time_app/app/repository/model"
 )
@@ -24,4 +30,26 @@ func filterIntervalsEqualPipeline(rawIntervalList []model.Interval) []model.Inte
 		result = append(result, intervals[:len(intervals)-1]...)
 	}
 	return result
+}
+
+func getFilePath(filename string) string {
+	_, currentFilePath, _, _ := runtime.Caller(0)
+	execDir := filepath.Dir(currentFilePath)
+	filePath := filepath.Join(execDir, filename)
+
+	return filePath
+}
+
+func readFile(filename string) ([]byte, error) {
+	fp := getFilePath(filename)
+	file, err := os.Open(fp)
+	if err != nil {
+		return nil, fmt.Errorf("error opening file %s: %v", filename, err)
+	}
+	defer func() {
+		log.Printf("CLOSE FILE %v", filename)
+		file.Close()
+	}()
+
+	return io.ReadAll(file)
 }

@@ -16,6 +16,7 @@ import (
 )
 
 func TestIntervalPipeline(t *testing.T) {
+
 	ctx, cancel := repository.InitContext(5 * time.Second)
 	defer cancel()
 	db := test_config.TestDB
@@ -66,8 +67,8 @@ func intervalEndAtNotNill(db *db.Resource, ctx context.Context, user model.User)
 	endAt := int64(fixture.GetTimeNow() + 100)
 	obj := model.Interval{
 		UUID:         fixture.GenUUID(),
-		UserUUID:     user.UUUID,
-		CategoryUUID: category.UUUID,
+		UserUUID:     user.UUID,
+		CategoryUUID: category.UUID,
 		StartedAt:    fixture.GetTimeNow() - 100,
 		EndAt:        &endAt,
 	}
@@ -79,8 +80,8 @@ func intervalEndANil(db *db.Resource, ctx context.Context, user model.User) {
 	category := fixture.CreateOneCategory(db, ctx, &user, nil)
 	obj := model.Interval{
 		UUID:         fixture.GenUUID(),
-		UserUUID:     user.UUUID,
-		CategoryUUID: category.UUUID,
+		UserUUID:     user.UUID,
+		CategoryUUID: category.UUID,
 		StartedAt:    fixture.GetTimeNow() - 100,
 		EndAt:        nil,
 	}

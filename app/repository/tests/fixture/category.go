@@ -2,12 +2,12 @@ package fixture
 
 import (
 	"context"
+	"encoding/json"
+	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneCategory(
@@ -58,8 +58,8 @@ func defaultCategory(user model.User, pos *int, active *bool) model.Category {
 	}
 
 	obj := model.Category{
-		UUUID:    GenUUID(),
-		UserUUID: user.UUUID,
+		UUID:     GenUUID(),
+		UserUUID: user.UUID,
 		NAME:     genName(),
 		ICON:     genString(),
 		COLOR:    genString(),
@@ -107,4 +107,28 @@ func CreateManyCategories(
 
 	return res
 
+}
+
+func CreateCategoryFromJSON(
+	resource *db.Resource,
+	chn chan InsertJob,
+	fileData []byte,
+) []model.Category {
+	var categories []interface{}
+	err := json.Unmarshal(fileData, &categories)
+	if err != nil {
+		log.Printf("Err unmarshal category fixture, %v", err)
+		return nil
+	}
+
+	collection := resource.DB.Collection("Category")
+	processFileData(fileData, collection, 200_000, chn)
+
+	var res []model.Category
+	err = json.Unmarshal(fileData, &res)
+	if err != nil {
+		log.Printf("Err unmarshalling result, %v", err)
+	}
+	log.Print("FINISHED CAT")
+	return res
 }

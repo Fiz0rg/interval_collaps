@@ -43,9 +43,9 @@ func CreateOneTimeDay(
 
 func defaultTimeDay(user *model.User, category *model.Category) *model.TimeDay {
 	return &model.TimeDay{
-		UUUID:        GenUUID(),
-		UserUUID:     user.UUUID,
-		CategoryUUID: category.UUUID,
+		UUID:         GenUUID(),
+		UserUUID:     user.UUID,
+		CategoryUUID: category.UUID,
 		TimeDay:      GetTimeNow(),
 		TimeTotal:    rand.Intn(1000),
 	}
@@ -54,11 +54,11 @@ func defaultTimeDay(user *model.User, category *model.Category) *model.TimeDay {
 func CreateManyTimeDay(
 	resource *db.Resource,
 	ctx context.Context,
-	user *model.User,
+	userList *[]model.User,
 	categoryList *[]model.Category,
 	chn chan InsertJob,
 ) []model.TimeDay {
-	if user == nil {
+	if len(*userList) == 0 {
 		panic("You have to provide User")
 	}
 
@@ -66,24 +66,27 @@ func CreateManyTimeDay(
 	res := make([]model.TimeDay, 0)
 
 	collection := resource.DB.Collection("TimeDay")
+	log.Print("CREATE INDEX??? DAY")
+	indexItems := []string{"user_uuid", "category_uuid"}
+	createIndex(collection, indexItems...)
 
-	for _, category := range *categoryList {
-		obj := defaultTimeDay(user, &category)
-		itemList = append(itemList, *obj)
-		res = append(res, *obj)
+	for _, user := range *userList {
+		for _, category := range *categoryList {
+			obj := defaultTimeDay(&user, &category)
+			itemList = append(itemList, *obj)
+			res = append(res, *obj)
 
-		if len(itemList) == 10_000 {
-			chn <- InsertJob{itemList, collection}
-			itemList = []interface{}{}
+			if len(itemList) == 100_000 {
+				chn <- InsertJob{itemList, collection}
+				itemList = []interface{}{}
+			}
 		}
 	}
+
 	if len(itemList) != 0 {
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
-
-	indexItems := []string{"user_uuid", "category_uuid"}
-	createIndex(collection, indexItems...)
-
+	log.Print("FINISHED DAY")
 	return res
 }

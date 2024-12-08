@@ -2,12 +2,12 @@ package fixture
 
 import (
 	"context"
+	"encoding/json"
+	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneInterval(
@@ -55,8 +55,8 @@ func defaultInterval(user *model.User, category *model.Category) *model.Interval
 
 	return &model.Interval{
 		UUID:         GenUUID(),
-		UserUUID:     user.UUUID,
-		CategoryUUID: category.UUUID,
+		UserUUID:     user.UUID,
+		CategoryUUID: category.UUID,
 		StartedAt:    timeNow - randmomInt,
 		EndAt:        endAtTime,
 	}
@@ -100,5 +100,25 @@ func CreateManyIntervals(
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
+	return res
+}
+
+func CreateIntervalsFromJSON(resource *db.Resource, chn chan InsertJob, fileData []byte) []model.Interval {
+	var intervals []interface{}
+	err := json.Unmarshal(fileData, &intervals)
+	if err != nil {
+		log.Printf("Err unmarshal intervals fixture, %v", err)
+		return nil
+	}
+
+	collection := resource.DB.Collection("Interval")
+	processFileData(fileData, collection, 100_000, chn)
+
+	var res []model.Interval
+	err = json.Unmarshal(fileData, &res)
+	if err != nil {
+		log.Printf("Err unmarshalling result, %v", err)
+	}
+	log.Print("FINISHED INTERVALS")
 	return res
 }

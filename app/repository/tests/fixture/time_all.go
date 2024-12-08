@@ -46,8 +46,8 @@ func CreateOneTimeAll(
 func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
 	t := model.TimeAll{
 		UUID:         GenUUID(),
-		UserUUID:     user.UUUID,
-		CategoryUUID: category.UUUID,
+		UserUUID:     user.UUID,
+		CategoryUUID: category.UUID,
 		TimeTotal:    int64(rand.Intn(1000)),
 	}
 	return &t
@@ -56,26 +56,31 @@ func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
 func CreateManyTimeAll(
 	resource *db.Resource,
 	ctx context.Context,
-	user *model.User,
+	userList *[]model.User,
 	categoryList *[]model.Category,
 	chn chan InsertJob,
 ) []model.TimeAll {
-	if user == nil {
+	if len(*userList) == 0 {
 		panic("You have to provide User")
 	}
 	itemList := make([]interface{}, 0)
 	res := make([]model.TimeAll, 0)
 
 	collection := resource.DB.Collection("TimeAll")
+	log.Print("CREATE INDEX??? ALL")
+	indexItems := []string{"user_uuid", "category_uuid"}
+	createIndex(collection, indexItems...)
 
-	for _, category := range *categoryList {
-		obj := defaultTimeAll(user, &category)
-		itemList = append(itemList, *obj)
-		res = append(res, *obj)
+	for _, user := range *userList {
+		for _, category := range *categoryList {
+			obj := defaultTimeAll(&user, &category)
+			itemList = append(itemList, *obj)
+			res = append(res, *obj)
 
-		if len(itemList) == 10_000 {
-			chn <- InsertJob{itemList, collection}
-			itemList = []interface{}{}
+			if len(itemList) == 100_000 {
+				chn <- InsertJob{itemList, collection}
+				itemList = []interface{}{}
+			}
 		}
 	}
 	if len(itemList) != 0 {
@@ -83,5 +88,6 @@ func CreateManyTimeAll(
 	}
 	itemList = nil
 
+	log.Print("FINISHED ALL")
 	return res
 }

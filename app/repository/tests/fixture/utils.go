@@ -2,7 +2,10 @@ package fixture
 
 import (
 	"context"
+	"encoding/json"
+
 	"log"
+
 	"time"
 
 	"github.com/brianvoe/gofakeit"
@@ -38,6 +41,8 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 		_, err := job.collection.InsertMany(ctx, job.items)
 		if err != nil {
 			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection.Name())
+		} else {
+			log.Printf("TEST interted in collection %v len = %v", job.collection.Name(), len(job.items))
 		}
 	}
 }
@@ -51,5 +56,25 @@ func createIndex(collection *mongo.Collection, keys ...string) {
 	_, err := collection.Indexes().CreateMany(context.TODO(), indexModel)
 	if err != nil {
 		log.Printf("Create index error, %v, in collection, %v", err, collection)
+	}
+}
+
+func processFileData(data []byte, collection *mongo.Collection, batchSize int, chn chan InsertJob) {
+	var items []interface{}
+	err := json.Unmarshal(data, &items)
+	if err != nil {
+		log.Printf("Error unmarshalling data: %v", err)
+		return
+	}
+
+	for i := 0; i < len(items); i += batchSize {
+		end := i + batchSize
+		if end > len(items) {
+			end = len(items)
+		}
+
+		batch := items[i:end]
+		job := InsertJob{batch, collection}
+		chn <- job
 	}
 }
