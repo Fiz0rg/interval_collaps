@@ -2,12 +2,11 @@ package fixture
 
 import (
 	"context"
+	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneTimeDay(
@@ -61,32 +60,30 @@ func CreateManyTimeDay(
 	if len(*userList) == 0 {
 		panic("You have to provide User")
 	}
-
-	itemList := make([]interface{}, 0)
-	res := make([]model.TimeDay, 0)
+	batchSize := 50_000
+	itemList := make([]interface{}, 0, batchSize)
+	res := make([]model.TimeDay, 0, 15_000_000)
 
 	collection := resource.DB.Collection("TimeDay")
-	log.Print("CREATE INDEX??? DAY")
+
 	indexItems := []string{"user_uuid", "category_uuid"}
 	createIndex(collection, indexItems...)
-
 	for _, user := range *userList {
 		for _, category := range *categoryList {
 			obj := defaultTimeDay(&user, &category)
 			itemList = append(itemList, *obj)
 			res = append(res, *obj)
 
-			if len(itemList) == 100_000 {
+			if len(itemList) == batchSize {
 				chn <- InsertJob{itemList, collection}
 				itemList = []interface{}{}
+
 			}
 		}
 	}
-
 	if len(itemList) != 0 {
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
-	log.Print("FINISHED DAY")
 	return res
 }

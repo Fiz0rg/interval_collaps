@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"runtime"
+	"runtime/pprof"
 	"sync"
 	"testing"
 	"time"
@@ -19,9 +22,47 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 )
 
+func WriteHeapProfile() {
+	// Создаём файл для записи профиля памяти
+	f, err := os.Create("heap.prof")
+	if err != nil {
+		log.Fatal("could not create memory profile: ", err)
+	}
+	defer f.Close()
+
+	// Ручной запуск сборщика мусора для актуализации статистики
+
+	// Записываем профиль памяти в файл
+	if err := pprof.WriteHeapProfile(f); err != nil {
+		log.Fatal("could not write heap profile: ", err)
+	}
+	log.Println("Heap profile written to heap.prof")
+}
+
+// func startCPUProfile() {
+// 	f, err := os.Create("cpu.prof")
+// 	if err != nil {
+// 		log.Fatal("could not create CPU profile: ", err)
+// 	}
+// 	if err := pprof.StartCPUProfile(f); err != nil {
+// 		log.Fatal("could not start CPU profile: ", err)
+// 	}
+// 	log.Println("Started CPU profiling")
+// }
+// func stopCPUProfile() {
+// 	pprof.StopCPUProfile()
+// 	log.Println("Stopped CPU profiling")
+// }
+
 func TestTimeCount(t *testing.T) {
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
+
+	timeout := 5 * time.Second
+
+	go func() {
+		time.Sleep(timeout)
+	}()
 	db := test_config.TestDB
 	require.NotNil(t, db, "Database connection should not be nil")
 
@@ -29,30 +70,23 @@ func TestTimeCount(t *testing.T) {
 		time.Sleep(10 * time.Microsecond)
 		test_config.CleanupTestData(db)
 	})
-
-	log.Print("Arrange setup data")
 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
-
 	w := time.Now()
-
 	countTimeRepo := mongodb.NewCountTimeRepository(db)
+
 	log.Print("REPO START")
 	err := countTimeRepo.TimeCalculation()
-	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	log.Printf("Repo work time, %v", time.Since(w))
 
+	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
-
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
 
-	log.Print("ASSERT 111111111111111111111")
 	checkTimeAll(t, expectedTimeAll, resultTimeAll)
 
-	log.Print("ASSERT 2222222222222222222222")
 	checkTimeDay(t, expectedTimeDay, resultTimeDay)
 
-	log.Print("ASSERT 33333333333333333333")
 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
 }
 
@@ -69,24 +103,10 @@ func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll [
 }
 
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
-	// Gorutin setup
+	t := time.Now()
 	var wg sync.WaitGroup
-	insertChannel := make(chan fixture.InsertJob, 40)
-
-	intervalData, err := readFile("timeappdb.Interval500_20_280_v2.json")
-	if err != nil {
-		log.Printf("Err read file intervals, %v", err)
-	}
-	categoryData, err := readFile("timeappdb.Category500_20_280_v2.json")
-	if err != nil {
-		log.Printf("Err read file for category, %v", err)
-	}
-	userData, err := readFile("timeappdb.User500_20_280_v2.json")
-	if err != nil {
-		log.Printf("Err read file user, %v", err)
-	}
-
-	numWorkers := 8
+	insertChannel := make(chan fixture.InsertJob, 16)
+	numWorkers := runtime.NumCPU()
 	for i := 0; i < numWorkers; i++ {
 		wg.Add(1)
 		go func() {
@@ -95,47 +115,46 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 		}()
 	}
 
-	intervalsChannel := make(chan []model.Interval)
-	timeAllChannel := make(chan []model.TimeAll)
-	timeDayChannel := make(chan []model.TimeDay)
+	userList := fixture.CreateUsersFromJsonFile(db, ctx, insertChannel)
+	categoryList := fixture.CreateCategoriesFromJsonFile(db, ctx, insertChannel)
 
-	users := fixture.CreateUserFromJSON(db, insertChannel, userData)
-	categoryList := fixture.CreateCategoryFromJSON(db, insertChannel, categoryData)
-	wg.Add(1)
+	intervalChan := make(chan []model.Interval)
+	timeDayChan := make(chan []model.TimeDay)
+	timeAllChan := make(chan []model.TimeAll)
+
+	wg.Add(3)
+
 	go func() {
-		defer func() {
-			wg.Done()
-		}()
-		intervals := fixture.CreateIntervalsFromJSON(db, insertChannel, intervalData)
-		intervalsChannel <- intervals
+		defer wg.Done()
+		intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
+		intervalChan <- intervals
+		close(intervalChan)
 	}()
-	wg.Add(1)
 	go func() {
-		defer func() {
-			wg.Done()
-		}()
-		timeAll := fixture.CreateManyTimeAll(db, ctx, &users, &categoryList, insertChannel)
-		timeAllChannel <- timeAll
-	}()
-	wg.Add(1)
-	go func() {
-		defer func() {
-			wg.Done()
-		}()
-		timeDay := fixture.CreateManyTimeDay(db, ctx, &users, &categoryList, insertChannel)
-		timeDayChannel <- timeDay
+
+		defer wg.Done()
+		timeDay := fixture.CreateManyTimeDay(db, ctx, &userList, &categoryList, insertChannel)
+		timeDayChan <- timeDay
+		close(timeDayChan)
 	}()
 
-	arrangeIntervslList := <-intervalsChannel
-	arrangeTimeAllList := <-timeAllChannel
-	arrangeTimeDayList := <-timeDayChannel
+	go func() {
+
+		defer wg.Done()
+		timeAll := fixture.CreateManyTimeAll(db, ctx, &userList, &categoryList, insertChannel)
+		timeAllChan <- timeAll
+		close(timeAllChan)
+	}()
+
+	intervals := <-intervalChan
+	timeAll := <-timeAllChan
+	timeDay := <-timeDayChan
 	close(insertChannel)
-	wg.Wait()
-	users = nil
-	categoryList = nil
-	arrangeTimeAll, arrangeTimeDay := getArrangeResult(arrangeIntervslList, arrangeTimeAllList, arrangeTimeDayList)
-	arrangeIntervslList = nil
 
+	wg.Wait()
+	log.Printf("TIME SETUP DATA, %v", time.Since(t))
+	log.Print("WE DONE>? HEWQJBDSA:KJDB:SAKJDBSA:KJDBSAKJDBSAJ:kb")
+	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervals, timeAll, timeDay)
 	return arrangeTimeDay, arrangeTimeAll
 }
 
@@ -197,11 +216,11 @@ func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.
 	records, err := collection.Aggregate(ctx, pipeline)
 	assert.NoError(t, err, "Failed to aggregate intervals")
 
-	var decodeItems []model.Interval
-	err = records.All(ctx, &decodeItems)
+	decodedItems := make([]model.Interval, 0, 10_000)
+	err = records.All(ctx, &decodedItems)
 	assert.NoError(t, err, "Failed to decode intervals")
-
-	return decodeItems
+	log.Printf("LEN ARR INTERVALs, %v", len(decodedItems))
+	return decodedItems
 }
 
 func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.TimeAll {
@@ -209,10 +228,12 @@ func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T)
 	records, err := collection.Find(ctx, bson.M{})
 	assert.NoError(t, err, "Failed to find TimeAll")
 
-	var res []model.TimeAll
+	res := make([]model.TimeAll, 0, 5_000_000)
+
 	err = records.All(ctx, &res)
 	assert.NoError(t, err, "Failed to decode TimeAll")
-
+	WriteHeapProfile()
+	log.Printf("LEN ARR TimeAll, %v", len(res))
 	return res
 }
 
@@ -221,8 +242,10 @@ func getTimeDayRecords(ctx context.Context, db *db.Resource, t *testing.T) []mod
 	stmt, err := c.Find(ctx, bson.M{})
 	assert.NoError(t, err, "Failed to find TimeDay")
 
-	var res []model.TimeDay
+	res := make([]model.TimeDay, 0, 5_000_000)
+
 	err = stmt.All(ctx, &res)
 	assert.NoError(t, err, "Failed to decode TimeDay")
+	log.Printf("LEN ARR TimeDay, %v", len(res))
 	return res
 }

@@ -3,11 +3,13 @@ package fixture
 import (
 	"context"
 	"encoding/json"
-	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
+	"os"
 	"time_app/app/repository/model"
 	"time_app/db"
+
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneCategory(
@@ -96,12 +98,12 @@ func CreateManyCategories(
 		res = append(res, category)
 
 		if len(itemList) == batchSize {
-			channel <- InsertJob{collection: collection, items: itemList}
+			channel <- InsertJob{Collection: collection, Items: itemList}
 			itemList = []interface{}{}
 		}
 	}
 	if len(itemList) != 0 {
-		channel <- InsertJob{collection: collection, items: itemList}
+		channel <- InsertJob{Collection: collection, Items: itemList}
 	}
 	itemList = nil
 
@@ -109,26 +111,45 @@ func CreateManyCategories(
 
 }
 
-func CreateCategoryFromJSON(
-	resource *db.Resource,
-	chn chan InsertJob,
-	fileData []byte,
-) []model.Category {
-	var categories []interface{}
-	err := json.Unmarshal(fileData, &categories)
+func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Category {
+	collection := db.DB.Collection("Category")
+	filename := "timeappdb.Category500_20_280_v2.json"
+
+	fp := getFilePath(filename)
+	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("Err unmarshal category fixture, %v", err)
-		return nil
+		log.Printf("error opening file %s: %v", filename, err)
+	}
+	defer file.Close()
+
+	decoder := json.NewDecoder(file)
+	_, err = decoder.Token()
+	if err != nil {
+		panic("Decoder Token User")
 	}
 
-	collection := resource.DB.Collection("Category")
-	processFileData(fileData, collection, 200_000, chn)
+	batchSize := 50_000
+	res := make([]model.Category, 0, 100_000)
+	insertItems := make([]interface{}, 0, batchSize)
 
-	var res []model.Category
-	err = json.Unmarshal(fileData, &res)
-	if err != nil {
-		log.Printf("Err unmarshalling result, %v", err)
+	for decoder.More() {
+		var item model.Category
+		err = decoder.Decode(&item)
+		if err != nil {
+			log.Printf("Decode file %v error", filename)
+		}
+
+		insertItems = append(insertItems, item)
+		res = append(res, item)
+
+		if len(insertItems) == batchSize {
+			insertChannel <- InsertJob{Collection: collection, Items: insertItems}
+			insertItems = []interface{}{}
+		}
 	}
-	log.Print("FINISHED CAT")
+	if len(insertItems) > 0 {
+		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
+	}
+	_, _ = decoder.Token()
 	return res
 }

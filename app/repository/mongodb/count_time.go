@@ -4,8 +4,6 @@ import (
 	"log"
 	"net/http"
 	_ "net/http/pprof"
-	"os"
-	"runtime/pprof"
 	"time"
 	"time_app/app/repository"
 	"time_app/db"
@@ -22,21 +20,6 @@ type CountTimeRepositoryImpl struct {
 
 type CountTimeRepository interface {
 	TimeCalculation() error
-}
-
-func startCPUProfile() {
-	f, err := os.Create("cpu.prof")
-	if err != nil {
-		log.Fatal("could not create CPU profile: ", err)
-	}
-	if err := pprof.StartCPUProfile(f); err != nil {
-		log.Fatal("could not start CPU profile: ", err)
-	}
-	log.Println("Started CPU profiling")
-}
-func stopCPUProfile() {
-	pprof.StopCPUProfile()
-	log.Println("Stopped CPU profiling")
 }
 
 func NewCountTimeRepository(resource *db.Resource) CountTimeRepository {
@@ -59,8 +42,6 @@ func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
 
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
-	startCPUProfile()
-	defer stopCPUProfile()
 
 	err := repo.getIntervalRecords(ctx)
 

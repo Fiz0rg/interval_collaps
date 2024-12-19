@@ -3,11 +3,13 @@ package fixture
 import (
 	"context"
 	"encoding/json"
-	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
+	"os"
 	"time_app/app/repository/model"
 	"time_app/db"
+
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneInterval(
@@ -103,22 +105,45 @@ func CreateManyIntervals(
 	return res
 }
 
-func CreateIntervalsFromJSON(resource *db.Resource, chn chan InsertJob, fileData []byte) []model.Interval {
-	var intervals []interface{}
-	err := json.Unmarshal(fileData, &intervals)
+func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Interval {
+	collection := db.DB.Collection("Interval")
+	filename := "timeappdb.Interval500_20_280_v2.json"
+
+	fp := getFilePath(filename)
+	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("Err unmarshal intervals fixture, %v", err)
-		return nil
+		log.Printf("error opening file %s: %v", filename, err)
+	}
+	defer file.Close()
+	decoder := json.NewDecoder(file)
+	_, err = decoder.Token()
+
+	if err != nil {
+		panic("Decoder Token User")
 	}
 
-	collection := resource.DB.Collection("Interval")
-	processFileData(fileData, collection, 100_000, chn)
+	batchSize := 50_000
+	insertItems := make([]interface{}, 0, batchSize)
+	res := make([]model.Interval, 0, 5_000_000)
 
-	var res []model.Interval
-	err = json.Unmarshal(fileData, &res)
-	if err != nil {
-		log.Printf("Err unmarshalling result, %v", err)
+	for decoder.More() {
+		var item model.Interval
+		err = decoder.Decode(&item)
+		if err != nil {
+			log.Printf("Decode file %v error", filename)
+		}
+
+		insertItems = append(insertItems, item)
+		res = append(res, item)
+
+		if len(insertItems) == batchSize {
+			insertChannel <- InsertJob{Items: insertItems, Collection: collection}
+			insertItems = []interface{}{}
+		}
 	}
-	log.Print("FINISHED INTERVALS")
+	if len(insertItems) > 0 {
+		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
+	}
+	_, _ = decoder.Token()
 	return res
 }

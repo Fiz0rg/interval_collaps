@@ -31,6 +31,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 
 	workers := 2
 	batchChan := make(chan []model.Interval, workers)
+	// КАКОГО ХУЯ ТУТ НЕТУ ЦИКЛА НА ГОРУТИНЫ?!
 
 	wg.Add(1)
 	go func() {

@@ -2,12 +2,11 @@ package fixture
 
 import (
 	"context"
+	"go.mongodb.org/mongo-driver/bson"
 	"log"
 	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 func CreateOneTimeAll(
@@ -63,21 +62,21 @@ func CreateManyTimeAll(
 	if len(*userList) == 0 {
 		panic("You have to provide User")
 	}
-	itemList := make([]interface{}, 0)
-	res := make([]model.TimeAll, 0)
 
+	batchSize := 50_000
+	itemList := make([]interface{}, 0, batchSize)
+	res := make([]model.TimeAll, 0, 15_000_000)
 	collection := resource.DB.Collection("TimeAll")
-	log.Print("CREATE INDEX??? ALL")
+
 	indexItems := []string{"user_uuid", "category_uuid"}
 	createIndex(collection, indexItems...)
-
 	for _, user := range *userList {
 		for _, category := range *categoryList {
 			obj := defaultTimeAll(&user, &category)
 			itemList = append(itemList, *obj)
 			res = append(res, *obj)
 
-			if len(itemList) == 100_000 {
+			if len(itemList) == batchSize {
 				chn <- InsertJob{itemList, collection}
 				itemList = []interface{}{}
 			}
@@ -87,7 +86,5 @@ func CreateManyTimeAll(
 		chn <- InsertJob{itemList, collection}
 	}
 	itemList = nil
-
-	log.Print("FINISHED ALL")
 	return res
 }

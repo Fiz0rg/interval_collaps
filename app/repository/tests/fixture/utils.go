@@ -2,17 +2,32 @@ package fixture
 
 import (
 	"context"
-	"encoding/json"
-
-	"log"
-
-	"time"
-
 	"github.com/brianvoe/gofakeit"
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/pprof"
+	"time"
 )
+
+func WriteHeapProfile() {
+	// Создаём файл для записи профиля памяти
+	f, err := os.Create("heap.prof")
+	if err != nil {
+		log.Fatal("could not create memory profile: ", err)
+	}
+	defer f.Close()
+
+	// Записываем профиль памяти в файл
+	if err := pprof.WriteHeapProfile(f); err != nil {
+		log.Fatal("could not write heap profile: ", err)
+	}
+	log.Println("Heap profile written to heap.prof")
+}
 
 func GetTimeNow() int64 {
 	res := time.Now()
@@ -32,17 +47,17 @@ func genString() string {
 }
 
 type InsertJob struct {
-	items      []interface{}
-	collection *mongo.Collection
+	Items      []interface{}
+	Collection *mongo.Collection
 }
 
 func Worker(ctx context.Context, jobs <-chan InsertJob) {
 	for job := range jobs {
-		_, err := job.collection.InsertMany(ctx, job.items)
+		_, err := job.Collection.InsertMany(ctx, job.Items)
 		if err != nil {
-			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.collection.Name())
+			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.Collection.Name())
 		} else {
-			log.Printf("TEST interted in collection %v len = %v", job.collection.Name(), len(job.items))
+			log.Printf("TEST interted in collection %v len = %v", job.Collection.Name(), len(job.Items))
 		}
 	}
 }
@@ -59,22 +74,10 @@ func createIndex(collection *mongo.Collection, keys ...string) {
 	}
 }
 
-func processFileData(data []byte, collection *mongo.Collection, batchSize int, chn chan InsertJob) {
-	var items []interface{}
-	err := json.Unmarshal(data, &items)
-	if err != nil {
-		log.Printf("Error unmarshalling data: %v", err)
-		return
-	}
+func getFilePath(filename string) string {
+	_, currentFilePath, _, _ := runtime.Caller(0)
+	execDir := filepath.Dir(currentFilePath)
+	filePath := filepath.Join(execDir, filename)
 
-	for i := 0; i < len(items); i += batchSize {
-		end := i + batchSize
-		if end > len(items) {
-			end = len(items)
-		}
-
-		batch := items[i:end]
-		job := InsertJob{batch, collection}
-		chn <- job
-	}
+	return filePath
 }

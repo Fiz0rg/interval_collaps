@@ -2,11 +2,6 @@ package test
 
 import (
 	"fmt"
-	"io"
-	"log"
-	"os"
-	"path/filepath"
-	"runtime"
 	"sort"
 	"time_app/app/repository/model"
 )
@@ -32,27 +27,37 @@ func filterIntervalsEqualPipeline(rawIntervalList []model.Interval) []model.Inte
 	return result
 }
 
-func getFilePath(filename string) string {
-	_, currentFilePath, _, _ := runtime.Caller(0)
-	execDir := filepath.Dir(currentFilePath)
-	filePath := filepath.Join(execDir, filename)
+// func readFile(filename string) []interface{} {
+// 	fp := getFilePath(filename)
+// 	file, err := os.Open(fp)
+// 	if err != nil {
+// 		log.Printf("error opening file %s: %v", filename, err)
+// 	}
+// 	defer func() {
+// 		log.Printf("CLOSE FILE %v", filename)
+// 		file.Close()
+// 	}()
 
-	return filePath
-}
+// 	decoder := json.NewDecoder(file)
+// 	_, err = decoder.Token() // [
+// 	if err != nil {
+// 		log.Printf("Decode file %v error", filename)
+// 	}
 
-func readFile(filename string) ([]byte, error) {
-	fp := getFilePath(filename)
-	file, err := os.Open(fp)
-	if err != nil {
-		return nil, fmt.Errorf("error opening file %s: %v", filename, err)
-	}
-	defer func() {
-		log.Printf("CLOSE FILE %v", filename)
-		file.Close()
-	}()
+// 	res := make([]interface{}, 0)
+// 	for decoder.More() {
+// 		var item interface{}
+// 		err = decoder.Decode(&item)
+// 		if err != nil {
+// 			log.Printf("Decode item %v error", err)
+// 		}
+// 		res = append(res, item)
+// 	}
 
-	return io.ReadAll(file)
-}
+// 	_, err = decoder.Token() // ]
+
+// 	return res
+// }
 
 func checkEqualTimeAll(expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) (bool, model.TimeAll, model.TimeAll) {
 	expectedMap := make(map[string]model.TimeAll, 0)
