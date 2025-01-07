@@ -23,16 +23,12 @@ import (
 )
 
 func WriteHeapProfile() {
-	// Создаём файл для записи профиля памяти
 	f, err := os.Create("heap.prof")
 	if err != nil {
 		log.Fatal("could not create memory profile: ", err)
 	}
 	defer f.Close()
 
-	// Ручной запуск сборщика мусора для актуализации статистики
-
-	// Записываем профиль памяти в файл
 	if err := pprof.WriteHeapProfile(f); err != nil {
 		log.Fatal("could not write heap profile: ", err)
 	}
@@ -105,6 +101,7 @@ func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll [
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
 	t := time.Now()
 	var wg sync.WaitGroup
+
 	insertChannel := make(chan fixture.InsertJob, 16)
 	numWorkers := runtime.NumCPU()
 	for i := 0; i < numWorkers; i++ {
@@ -139,7 +136,6 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 	}()
 
 	go func() {
-
 		defer wg.Done()
 		timeAll := fixture.CreateManyTimeAll(db, ctx, &userList, &categoryList, insertChannel)
 		timeAllChan <- timeAll
@@ -153,7 +149,6 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 
 	wg.Wait()
 	log.Printf("TIME SETUP DATA, %v", time.Since(t))
-	log.Print("WE DONE>? HEWQJBDSA:KJDB:SAKJDBSA:KJDBSAKJDBSAJ:kb")
 	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervals, timeAll, timeDay)
 	return arrangeTimeDay, arrangeTimeAll
 }

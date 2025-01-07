@@ -78,7 +78,7 @@ func CreateManyTimeAll(
 
 			if len(itemList) == batchSize {
 				chn <- InsertJob{itemList, collection}
-				itemList = []interface{}{}
+				itemList = itemList[:0]
 			}
 		}
 	}

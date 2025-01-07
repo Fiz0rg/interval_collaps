@@ -138,7 +138,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 
 		if len(insertItems) == batchSize {
 			insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-			insertItems = []interface{}{}
+			insertItems = insertItems[:0]
 		}
 	}
 	if len(insertItems) > 0 {

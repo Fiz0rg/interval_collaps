@@ -60,7 +60,7 @@ func updateTimeAllCollection(
 		}
 	}()
 
-	var updateTimeAll []mongo.WriteModel
+	updateTimeAll := make([]mongo.WriteModel, 0, batchSize)
 	for _, item := range userCategoryMap {
 		timeAllFilter := bson.M{
 			"user_uuid":     item.UserUUID,
@@ -75,7 +75,7 @@ func updateTimeAllCollection(
 
 		if len(updateTimeAll) == batchSize {
 			updatesChannel <- updateTimeAll
-			updateTimeAll = nil
+			updateTimeAll = updateTimeAll[:0]
 		}
 	}
 

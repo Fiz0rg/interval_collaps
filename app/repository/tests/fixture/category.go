@@ -144,7 +144,7 @@ func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertCh
 
 		if len(insertItems) == batchSize {
 			insertChannel <- InsertJob{Collection: collection, Items: insertItems}
-			insertItems = []interface{}{}
+			insertItems = insertItems[:0]
 		}
 	}
 	if len(insertItems) > 0 {

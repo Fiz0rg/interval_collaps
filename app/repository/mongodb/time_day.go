@@ -47,7 +47,6 @@ func updateTimeDayCollection(
 		}
 	}()
 
-	var updateTimeDay []mongo.WriteModel
 	userTimeDays := make(map[string]model.TimeDay)
 	for _, interval := range intervals {
 		t := time.Unix(interval.StartedAt, 0)
@@ -70,6 +69,7 @@ func updateTimeDayCollection(
 		}
 	}
 
+	updateTimeDay := make([]mongo.WriteModel, 0, batchSize)
 	for _, item := range userTimeDays {
 		filter := bson.M{
 			"user_uuid":     item.UserUUID,
@@ -84,7 +84,7 @@ func updateTimeDayCollection(
 
 		if len(updateTimeDay) == batchSize {
 			updatesChanes <- updateTimeDay
-			updateTimeDay = nil
+			updateTimeDay = updateTimeDay[:0]
 		}
 	}
 

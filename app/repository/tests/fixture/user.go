@@ -70,7 +70,7 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 
 		if len(insertItems) == batchSize {
 			insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-			insertItems = []interface{}{}
+			insertItems = insertItems[:0]
 		}
 	}
 	if len(insertItems) > 0 {
@@ -79,15 +79,3 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	_, _ = decoder.Token()
 	return res
 }
-
-// func CreateUserFromJSON(resource *db.Resource, chn chan InsertJob, fileData []interface{}) []model.User {
-// 	collection := resource.DB.Collection("User")
-// 	processFileData(fileData, collection, chn)
-
-// 	res := make([]model.User, len(fileData))
-// 	err := json.Unmarshal(fileData, &res)
-// 	if err != nil {
-// 		log.Printf("Err unmarshalling result, %v", err)
-// 	}
-// 	return res
-// }

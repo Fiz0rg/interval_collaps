@@ -31,17 +31,18 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 
 	workers := 2
 	batchChan := make(chan []model.Interval, workers)
-	// КАКОГО ХУЯ ТУТ НЕТУ ЦИКЛА НА ГОРУТИНЫ?!
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for batch := range batchChan {
-			intervalCollapsing(repo, ctx, &wg, &wgErr, batch)
-		}
-	}()
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for batch := range batchChan {
+				intervalCollapsing(repo, ctx, &wg, &wgErr, batch)
+			}
+		}()
+	}
 
-	intervalBatch := make([]model.Interval, 0)
+	intervalBatch := make([]model.Interval, 0, intervalBatchSize)
 	for cursor.Next(ctx) {
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
@@ -50,8 +51,9 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 		intervalBatch = append(intervalBatch, interval)
 
 		if len(intervalBatch) == intervalBatchSize {
+			log.Print("INTERVAL")
 			batchChan <- intervalBatch
-			intervalBatch = nil
+			intervalBatch = intervalBatch[:0]
 		}
 	}
 
@@ -98,33 +100,30 @@ func deleteUnnecessaryIntervals(
 
 	batchSize := 100_000
 
-	var deleteIntervals []mongo.WriteModel
-	var uuidDelete []string
+	uuidDelete := make([]string, 0, batchSize)
+
+	flushBatch := func() {
+		if len(uuidDelete) == 0 {
+			return
+		}
+		filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
+		_, err := interval_collection.DeleteMany(ctx, filter)
+		if err != nil {
+			log.Printf("(MAKE IT IN LOGGER NEXT), Error deleting intervals: %v", err)
+		}
+		uuidDelete = uuidDelete[:0]
+	}
+
 	for _, i := range intervals {
 		uuidDelete = append(uuidDelete, i.UUID)
 
 		if len(uuidDelete) == batchSize {
-			filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
-			stmt := mongo.NewDeleteManyModel().SetFilter(filter)
-			deleteIntervals = append(deleteIntervals, stmt)
-			deleteChannel <- deleteIntervals
-
-			deleteIntervals = []mongo.WriteModel{}
-			uuidDelete = []string{}
-
+			flushBatch()
 		}
 	}
-	if len(uuidDelete) > 0 {
-		filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
-		stmt := mongo.NewDeleteManyModel().SetFilter(filter)
-		deleteIntervals = append(deleteIntervals, stmt)
-	}
 
-	if len(deleteIntervals) > 0 {
-		deleteChannel <- deleteIntervals
-	}
+	flushBatch()
 
-	close(deleteChannel)
 	close(errorDeleteChannel)
 	return nil
 }
