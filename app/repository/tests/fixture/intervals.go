@@ -112,27 +112,27 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("error opening file %s: %v", filename, err)
+		log.Printf("(MAKE IT IN LOGGER) error opening file %s: %v", filename, err)
 	}
 	defer file.Close()
 	decoder := json.NewDecoder(file)
 	_, err = decoder.Token()
 
 	if err != nil {
-		panic("Decoder Token User")
+		panic("(MAKE IT IN LOGGER) Decoder Token User")
 	}
 
-	batchSize := 50_000
+	batchSize := 100_000
 	insertItems := make([]interface{}, 0, batchSize)
-	res := make([]model.Interval, 0, 5_000_000)
 
+	resultSize := 2_800_000
+	res := make([]model.Interval, 0, resultSize)
 	for decoder.More() {
 		var item model.Interval
 		err = decoder.Decode(&item)
 		if err != nil {
-			log.Printf("Decode file %v error", filename)
+			log.Printf("(MAKE IT IN LOGGER) Decode file %v error", filename)
 		}
-
 		insertItems = append(insertItems, item)
 		res = append(res, item)
 

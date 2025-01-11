@@ -2,45 +2,45 @@ package fixture
 
 import (
 	"context"
-	"go.mongodb.org/mongo-driver/bson"
-	"log"
+	// "go.mongodb.org/mongo-driver/bson"
+	// "log"
 	"math/rand"
 	"time_app/app/repository/model"
 	"time_app/db"
 )
 
-func CreateOneTimeAll(
-	resource *db.Resource,
-	ctx context.Context,
-	category *model.Category,
-	user *model.User,
-	obj *model.TimeAll,
-) model.TimeAll {
+// func CreateOneTimeAll(
+// 	resource *db.Resource,
+// 	ctx context.Context,
+// 	category *model.Category,
+// 	user *model.User,
+// 	obj *model.TimeAll,
+// ) model.TimeAll {
 
-	if user == nil || category == nil {
-		panic("You have to provide correct params")
-	}
+// 	if user == nil || category == nil {
+// 		panic("You have to provide correct params")
+// 	}
 
-	c := resource.DB.Collection("TimeAll")
-	if obj == nil {
-		obj = defaultTimeAll(user, category)
+// 	c := resource.DB.Collection("TimeAll")
+// 	if obj == nil {
+// 		obj = defaultTimeAll(user, category)
 
-	}
-	stmt, err := c.InsertOne(ctx, obj)
-	if err != nil {
-		log.Printf("Insert TimeAll ERROR, %v", err)
-	}
+// 	}
+// 	stmt, err := c.InsertOne(ctx, obj)
+// 	if err != nil {
+// 		log.Printf("Insert TimeAll ERROR, %v", err)
+// 	}
 
-	fltr := bson.M{"_id": stmt.InsertedID}
-	created_obj := c.FindOne(ctx, fltr)
+// 	fltr := bson.M{"_id": stmt.InsertedID}
+// 	created_obj := c.FindOne(ctx, fltr)
 
-	var res model.TimeAll
-	err = created_obj.Decode(&res)
-	if err != nil {
-		log.Printf("Decode TimeAll ERROR, %v", err)
-	}
-	return res
-}
+// 	var res model.TimeAll
+// 	err = created_obj.Decode(&res)
+// 	if err != nil {
+// 		log.Printf("Decode TimeAll ERROR, %v", err)
+// 	}
+// 	return res
+// }
 
 func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
 	t := model.TimeAll{
@@ -63,9 +63,9 @@ func CreateManyTimeAll(
 		panic("You have to provide User")
 	}
 
-	batchSize := 50_000
+	batchSize := 100_000
 	itemList := make([]interface{}, 0, batchSize)
-	res := make([]model.TimeAll, 0, 15_000_000)
+	res := make([]model.TimeAll, 0, (len(*userList) * len(*categoryList)))
 	collection := resource.DB.Collection("TimeAll")
 
 	indexItems := []string{"user_uuid", "category_uuid"}

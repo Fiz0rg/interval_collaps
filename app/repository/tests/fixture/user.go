@@ -43,7 +43,7 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("error opening file %s: %v", filename, err)
+		log.Printf("(MAKE IT IN LOGGER) error opening file %s: %v", filename, err)
 	}
 	defer file.Close()
 
@@ -51,18 +51,18 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	_, err = decoder.Token()
 
 	if err != nil {
-		panic("Decoder Token User")
+		panic("(MAKE IT IN LOGGER) Decoder Token User")
 	}
 
 	batchSize := 10_000
-	res := make([]model.User, 0, 1600)
+	res := make([]model.User, 0, batchSize)
 	insertItems := make([]interface{}, 0, batchSize)
 
 	for decoder.More() {
 		var item model.User
 		err = decoder.Decode(&item)
 		if err != nil {
-			log.Printf("Decode file %v error", filename)
+			log.Printf("(MAKE IT IN LOGGER) Decode file %v error", filename)
 		}
 
 		insertItems = append(insertItems, item)

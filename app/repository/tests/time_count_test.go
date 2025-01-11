@@ -54,12 +54,8 @@ func TestTimeCount(t *testing.T) {
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
-	timeout := 5 * time.Second
-
-	go func() {
-		time.Sleep(timeout)
-	}()
 	db := test_config.TestDB
+
 	require.NotNil(t, db, "Database connection should not be nil")
 
 	defer t.Cleanup(func() {
@@ -67,39 +63,37 @@ func TestTimeCount(t *testing.T) {
 		test_config.CleanupTestData(db)
 	})
 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
-	w := time.Now()
 	countTimeRepo := mongodb.NewCountTimeRepository(db)
 
-	log.Print("REPO START")
 	err := countTimeRepo.TimeCalculation()
-	log.Printf("Repo work time, %v", time.Since(w))
 
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
+	log.Printf("LEN LIST AFTER, %v", len(intervalListAfterCount))
 
 	checkTimeAll(t, expectedTimeAll, resultTimeAll)
-
 	checkTimeDay(t, expectedTimeDay, resultTimeDay)
 
-	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should me empty")
+	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should be empty")
 }
 
 func checkTimeDay(t *testing.T, expectedTimeDay []model.TimeDay, resultTimeDay []model.TimeDay) {
+	log.Printf("day EXPECTED LEN %v, ACTUAL %v", len(expectedTimeDay), len(resultTimeDay))
 	check, expected, result := checkEqualTimeDay(expectedTimeDay, resultTimeDay)
 	errString := fmt.Sprintf("TIMEDAY Exepcted %v not equal with result %v", expected, result)
 	assert.Equal(t, check, true, errString)
 }
 
 func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) {
+	log.Printf("TIMEALL EXPECTED LEN %v, ACTUAL %v", len(expectedTimeAll), len(resultTimeAll))
 	check, expected, result := checkEqualTimeAll(expectedTimeAll, resultTimeAll)
 	errString := fmt.Sprintf("TIMEALL Exepcted %v not equal with result %v", expected, result)
 	assert.Equal(t, true, check, errString)
 }
 
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
-	t := time.Now()
 	var wg sync.WaitGroup
 
 	insertChannel := make(chan fixture.InsertJob, 16)
@@ -114,23 +108,16 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 
 	userList := fixture.CreateUsersFromJsonFile(db, ctx, insertChannel)
 	categoryList := fixture.CreateCategoriesFromJsonFile(db, ctx, insertChannel)
+	intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
 
-	intervalChan := make(chan []model.Interval)
 	timeDayChan := make(chan []model.TimeDay)
 	timeAllChan := make(chan []model.TimeAll)
 
-	wg.Add(3)
+	wg.Add(2)
 
 	go func() {
 		defer wg.Done()
-		intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
-		intervalChan <- intervals
-		close(intervalChan)
-	}()
-	go func() {
-
-		defer wg.Done()
-		timeDay := fixture.CreateManyTimeDay(db, ctx, &userList, &categoryList, insertChannel)
+		timeDay := fixture.CreateManyTimeDay(db, ctx, intervals, insertChannel)
 		timeDayChan <- timeDay
 		close(timeDayChan)
 	}()
@@ -142,19 +129,17 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 		close(timeAllChan)
 	}()
 
-	intervals := <-intervalChan
 	timeAll := <-timeAllChan
 	timeDay := <-timeDayChan
 	close(insertChannel)
-
 	wg.Wait()
-	log.Printf("TIME SETUP DATA, %v", time.Since(t))
 	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervals, timeAll, timeDay)
 	return arrangeTimeDay, arrangeTimeAll
 }
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
-	filteredInterval := filterIntervalsEqualPipeline(intervals)
+	filteredInterval := repository.FilterIntervalsEqualPipeline(intervals)
+	log.Printf("AFETR FILTER %v", len(filteredInterval))
 
 	ta := arrangeTimeAll(filteredInterval, timeAll)
 	td := arrangeTimeDay(filteredInterval, timeDays)
@@ -164,6 +149,7 @@ func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeD
 
 func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay) []model.TimeDay {
 	splittedIntervalsByDays := mongodb.SplitIntervals(filteredInterval)
+	log.Printf("LEN SPLITTER, %v", len(splittedIntervalsByDays))
 
 	truncateToDay := func(ts int64) int64 {
 		return ts - ts%(24*60*60)
@@ -171,6 +157,7 @@ func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay)
 
 	timeDayMap := make(map[string]*model.TimeDay)
 	for t := range timeDays {
+
 		key := fmt.Sprintf("%s:%s:%d", timeDays[t].UserUUID, timeDays[t].CategoryUUID, truncateToDay(timeDays[t].TimeDay))
 		timeDayMap[key] = &timeDays[t]
 	}
@@ -202,7 +189,14 @@ func arrangeTimeAll(intervals []model.Interval, timeAll []model.TimeAll) []model
 			timeEntry.TimeTotal += *i.EndAt - i.StartedAt
 		}
 	}
-	return timeAll
+
+	res := make([]model.TimeAll, 0, len(timeAllMap))
+	for _, v := range timeAllMap {
+		res = append(res, *v)
+	}
+	log.Printf("LEN TIMEALL, %v", len(res))
+
+	return res
 }
 
 func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.Interval {
@@ -211,10 +205,9 @@ func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.
 	records, err := collection.Aggregate(ctx, pipeline)
 	assert.NoError(t, err, "Failed to aggregate intervals")
 
-	decodedItems := make([]model.Interval, 0, 10_000)
+	decodedItems := make([]model.Interval, 0)
 	err = records.All(ctx, &decodedItems)
 	assert.NoError(t, err, "Failed to decode intervals")
-	log.Printf("LEN ARR INTERVALs, %v", len(decodedItems))
 	return decodedItems
 }
 
@@ -227,7 +220,6 @@ func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T)
 
 	err = records.All(ctx, &res)
 	assert.NoError(t, err, "Failed to decode TimeAll")
-	WriteHeapProfile()
 	log.Printf("LEN ARR TimeAll, %v", len(res))
 	return res
 }
