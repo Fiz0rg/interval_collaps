@@ -17,6 +17,9 @@ func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *
 		return
 	}
 
+	copyIntervals := make([]model.Interval, len(intervals))
+	copy(copyIntervals, intervals)
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -37,7 +40,6 @@ func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *
 			log.Printf("Fail operation by deleteUnnecessaryIntervals, %v", err)
 		}
 	}()
-
 }
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {

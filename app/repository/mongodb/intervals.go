@@ -15,13 +15,18 @@ import (
 )
 
 func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
+	logger, logfile, err := repository.Logger()
+	if err != nil {
+		fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
+	}
+	defer logfile.Close()
 	pipeline := FormPipeline()
-	intervalBatchSize := 100_000
+	batchSize := 50_000
 
-	opts := options.Aggregate().SetBatchSize(int32(intervalBatchSize))
+	opts := options.Aggregate().SetBatchSize(int32(batchSize))
 	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
-		log.Printf("(MAKE IT IN LOGGER NEXT) Get interval method error, %v", err)
+		logger.Printf("Get interval method error: %v", err)
 		return err
 	}
 	defer cursor.Close(ctx)
@@ -29,7 +34,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 	var wg sync.WaitGroup
 	var wgErr sync.WaitGroup
 
-	workers := 2
+	workers := 1
 	batchChan := make(chan []model.Interval, workers)
 
 	for i := 0; i < workers; i++ {
@@ -41,17 +46,26 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 			}
 		}()
 	}
+	if err := cursor.Err(); err != nil {
+		log.Printf("Cursor error: %v", err)
+		return err
+	}
 
-	intervalBatch := make([]model.Interval, 0, intervalBatchSize)
+	intervalBatch := make([]model.Interval, 0, batchSize)
 	for cursor.Next(ctx) {
+		if err := cursor.Err(); err != nil {
+			log.Printf("Cursor error: %v", err)
+			return err
+		}
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
-			log.Printf("(MAKE IT IN LOGGER NEXT) Err decode, %v", err)
+			logger.Printf("Get interval method error: %v", err)
+			panic("DECODE INTERVAL")
 		}
+
 		intervalBatch = append(intervalBatch, interval)
 
-		if len(intervalBatch) == intervalBatchSize {
-			log.Print("INTERVAL")
+		if len(intervalBatch) == batchSize {
 			batchChan <- intervalBatch
 			intervalBatch = intervalBatch[:0]
 		}
@@ -61,8 +75,19 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 		batchChan <- intervalBatch
 	}
 
+	if err := cursor.Err(); err != nil {
+		log.Printf("Cursor error: %v", err)
+		return err
+	}
+
 	close(batchChan)
 	wg.Wait()
+
+	if err := cursor.Err(); err != nil {
+		logger.Printf("Cursor error: %v", err)
+		return err
+	}
+
 	return nil
 }
 
@@ -109,11 +134,11 @@ func deleteUnnecessaryIntervals(
 		filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
 		_, err := interval_collection.DeleteMany(ctx, filter)
 		if err != nil {
-			log.Printf("(MAKE IT IN LOGGER NEXT), Error deleting intervals: %v", err)
+			logger.Printf("Error deleting intervals: %v", err)
+			errorDeleteChannel <- err
 		}
 		uuidDelete = uuidDelete[:0]
 	}
-
 	for _, i := range intervals {
 		uuidDelete = append(uuidDelete, i.UUID)
 
@@ -123,11 +148,12 @@ func deleteUnnecessaryIntervals(
 	}
 
 	flushBatch()
-
+	close(deleteChannel)
 	close(errorDeleteChannel)
 	return nil
 }
 
+// If the interval spans several days, we divide it by days.
 func SplitIntervals(intervals []model.Interval) []model.Interval {
 	var subIntervals []model.Interval
 
@@ -155,59 +181,11 @@ func SplitIntervals(intervals []model.Interval) []model.Interval {
 }
 
 func FormPipeline() mongo.Pipeline {
-	pipeline := mongo.Pipeline{
-		// Stage 1: EndAt != None
+	return mongo.Pipeline{
 		{
 			{Key: "$match", Value: bson.D{
 				{Key: "end_at", Value: bson.D{{Key: "$ne", Value: nil}}},
 			}},
 		},
-		// Stage 2: Sort by user_uuid, category_uuid, and started_at
-		{
-			{Key: "$sort", Value: bson.D{
-				{Key: "user_uuid", Value: 1},
-				{Key: "category_uuid", Value: 1},
-				{Key: "started_at", Value: 1},
-			}},
-		},
-		// Stage 3: Group and collect records per user_uuid and category_uuid
-		{
-			{Key: "$group", Value: bson.D{
-				{Key: "_id", Value: bson.D{
-					{Key: "user_uuid", Value: "$user_uuid"},
-					{Key: "category_uuid", Value: "$category_uuid"},
-				}},
-				{Key: "records", Value: bson.D{{Key: "$push", Value: "$$ROOT"}}},
-			}},
-		},
-		// Stage 4: Filter groups with more than one record
-		{
-			{Key: "$match", Value: bson.D{
-				{Key: "records.1", Value: bson.D{{Key: "$exists", Value: true}}},
-			}},
-		},
-		// Stage 5: Slice to exclude the last record
-		{
-			{Key: "$project", Value: bson.D{
-				{Key: "records", Value: bson.D{
-					{Key: "$slice", Value: bson.A{
-						"$records",
-						bson.D{{Key: "$subtract", Value: bson.A{
-							bson.D{{Key: "$size", Value: "$records"}},
-							1,
-						}}},
-					}},
-				}},
-			}},
-		},
-		// Stage 6: Unwind records
-		{
-			{Key: "$unwind", Value: "$records"},
-		},
-		// Stage 7: Return records
-		{
-			{Key: "$replaceRoot", Value: bson.D{{Key: "newRoot", Value: "$records"}}},
-		},
 	}
-	return pipeline
 }

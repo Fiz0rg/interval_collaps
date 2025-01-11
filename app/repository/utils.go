@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"time"
+	"time_app/app/repository/model"
 )
 
 func InitContext(timeout time.Duration) (context.Context, context.CancelFunc) {
@@ -24,4 +25,14 @@ func Logger() (*log.Logger, *os.File, error) {
 	}
 	logger := log.New(logFile, "ERROR: ", log.Ldate|log.Ltime|log.Lshortfile)
 	return logger, logFile, nil
+}
+
+func FilterIntervalsEqualPipeline(rawIntervalList []model.Interval) []model.Interval {
+	res := make([]model.Interval, 0, len(rawIntervalList))
+	for _, interval := range rawIntervalList {
+		if interval.EndAt != nil {
+			res = append(res, interval)
+		}
+	}
+	return res
 }

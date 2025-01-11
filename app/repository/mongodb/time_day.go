@@ -21,14 +21,13 @@ func updateTimeDayCollection(
 ) {
 	logger, logfile, err := repository.Logger()
 	if err != nil {
-		fmt.Printf("Failed to initialize logger: %v\n", err)
+		fmt.Printf("MAKE IT IN LOGGER) Failed to initialize logger: %v\n", err)
 	}
 	defer logfile.Close()
-
 	intervals = SplitIntervals(intervals)
 
-	batchSize := 5_000
-	updatesChanes := make(chan []mongo.WriteModel, 5)
+	batchSize := 6_000
+	updatesChanes := make(chan []mongo.WriteModel, 10)
 	errorChanel := make(chan error, 10)
 
 	wgUpdate.Add(1)
@@ -43,7 +42,7 @@ func updateTimeDayCollection(
 	go func() {
 		defer wgError.Done()
 		for err := range errorChanel {
-			logger.Printf("Error, %v\n", err)
+			logger.Printf("(MAKE IT IN LOGGER) Error, %v\n", err)
 		}
 	}()
 
@@ -68,7 +67,6 @@ func updateTimeDayCollection(
 			userTimeDays[key] = newItem
 		}
 	}
-
 	updateTimeDay := make([]mongo.WriteModel, 0, batchSize)
 	for _, item := range userTimeDays {
 		filter := bson.M{
@@ -87,10 +85,10 @@ func updateTimeDayCollection(
 			updateTimeDay = updateTimeDay[:0]
 		}
 	}
-
+	userTimeDays = nil
 	if len(updateTimeDay) > 0 {
 		updatesChanes <- updateTimeDay
 	}
-	close(updatesChanes)
-	close(errorChanel)
+	defer close(updatesChanes)
+	defer close(errorChanel)
 }

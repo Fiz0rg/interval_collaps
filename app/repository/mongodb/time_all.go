@@ -16,7 +16,7 @@ func updateTimeAllCollection(
 	wgUpdate *sync.WaitGroup,
 	wgErr *sync.WaitGroup,
 	collection *mongo.Collection,
-	interals []model.Interval,
+	intervals []model.Interval,
 ) {
 	logger, logfile, err := repository.Logger()
 	if err != nil {
@@ -24,15 +24,15 @@ func updateTimeAllCollection(
 	}
 	defer logfile.Close()
 
-	userCategoryMap := make(map[string]model.UserCategory)
+	userCategoryMap := make(map[string]model.UserCategoryDTO)
 
-	for _, i := range interals {
+	for _, i := range intervals {
 		key := i.UserUUID + i.CategoryUUID
 		if item, exists := userCategoryMap[key]; exists {
-			item.TotalIntervalTime += (*i.EndAt - i.StartedAt)
+			item.TotalIntervalTime += *i.EndAt - i.StartedAt
 			userCategoryMap[key] = item
 		} else {
-			newItem := model.UserCategory{
+			newItem := model.UserCategoryDTO{
 				UserUUID:          i.UserUUID,
 				CategoryUUID:      i.CategoryUUID,
 				TotalIntervalTime: *i.EndAt - i.StartedAt,
@@ -40,7 +40,7 @@ func updateTimeAllCollection(
 			userCategoryMap[key] = newItem
 		}
 	}
-	batchSize := 5_000
+	batchSize := 10_000
 	updatesChannel := make(chan []mongo.WriteModel, 3)
 	errorUpdateChannel := make(chan error, 10)
 
@@ -48,7 +48,7 @@ func updateTimeAllCollection(
 	go func() {
 		defer wgErr.Done()
 		for err := range errorUpdateChannel {
-			logger.Printf("Error, %v\n", err)
+			logger.Printf("(MAKE IT IN LOGGER NEXT) Error, %v\n", err)
 		}
 	}()
 
@@ -78,10 +78,11 @@ func updateTimeAllCollection(
 			updateTimeAll = updateTimeAll[:0]
 		}
 	}
+	userCategoryMap = nil
 
 	if len(updateTimeAll) > 0 {
 		updatesChannel <- updateTimeAll
 	}
-	close(updatesChannel)
-	close(errorUpdateChannel)
+	defer close(updatesChannel)
+	defer close(errorUpdateChannel)
 }

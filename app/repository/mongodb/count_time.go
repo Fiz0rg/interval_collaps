@@ -2,7 +2,6 @@ package mongodb
 
 import (
 	"log"
-	"net/http"
 	_ "net/http/pprof"
 	"time"
 	"time_app/app/repository"
@@ -36,10 +35,6 @@ func NewCountTimeRepository(resource *db.Resource) CountTimeRepository {
 }
 
 func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
-	go func() {
-		log.Println(http.ListenAndServe("localhost:6060", nil))
-	}()
-
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
