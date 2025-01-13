@@ -12,10 +12,15 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
+var p int = 0
+
 func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *sync.WaitGroup, wgErr *sync.WaitGroup, intervals []model.Interval) {
 	if len(intervals) == 0 {
 		return
 	}
+
+	p += len(intervals)
+	log.Printf("PPPPPPPPPPPPPPPppp %v", p)
 
 	copyIntervals := make([]model.Interval, len(intervals))
 	copy(copyIntervals, intervals)

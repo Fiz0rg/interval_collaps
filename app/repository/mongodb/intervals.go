@@ -15,18 +15,18 @@ import (
 )
 
 func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
-	logger, logfile, err := repository.Logger()
-	if err != nil {
-		fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
-	}
-	defer logfile.Close()
+	// logger, logfile, err := repository.Logger()
+	// if err != nil {
+	// 	fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
+	// }
+	// defer logfile.Close()
 	pipeline := FormPipeline()
 	batchSize := 50_000
 
 	opts := options.Aggregate().SetBatchSize(int32(batchSize))
 	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
-		logger.Printf("Get interval method error: %v", err)
+		log.Printf("Get interval method error: %v", err)
 		return err
 	}
 	defer cursor.Close(ctx)
@@ -34,8 +34,8 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 	var wg sync.WaitGroup
 	var wgErr sync.WaitGroup
 
-	workers := 1
-	batchChan := make(chan []model.Interval, workers)
+	workers := 3
+	batchChan := make(chan []model.Interval, 6)
 
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
@@ -59,8 +59,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 		}
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
-			logger.Printf("Get interval method error: %v", err)
-			panic("DECODE INTERVAL")
+			log.Printf("(MAKE IT IN LOGGER) Get interval method error: %v", err)
 		}
 
 		intervalBatch = append(intervalBatch, interval)
@@ -84,7 +83,7 @@ func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) err
 	wg.Wait()
 
 	if err := cursor.Err(); err != nil {
-		logger.Printf("Cursor error: %v", err)
+		log.Printf("Cursor error: %v", err)
 		return err
 	}
 
