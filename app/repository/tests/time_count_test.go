@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"runtime"
 	"runtime/pprof"
 	"sync"
 	"testing"
@@ -20,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func WriteHeapProfile() {
@@ -71,7 +71,6 @@ func TestTimeCount(t *testing.T) {
 	resultTimeAll := getTimeAllRecords(ctx, db, t)
 	resultTimeDay := getTimeDayRecords(ctx, db, t)
 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
-	log.Printf("LEN LIST AFTER, %v", len(intervalListAfterCount))
 
 	checkTimeAll(t, expectedTimeAll, resultTimeAll)
 	checkTimeDay(t, expectedTimeDay, resultTimeDay)
@@ -80,14 +79,12 @@ func TestTimeCount(t *testing.T) {
 }
 
 func checkTimeDay(t *testing.T, expectedTimeDay []model.TimeDay, resultTimeDay []model.TimeDay) {
-	log.Printf("day EXPECTED LEN %v, ACTUAL %v", len(expectedTimeDay), len(resultTimeDay))
 	check, expected, result := checkEqualTimeDay(expectedTimeDay, resultTimeDay)
 	errString := fmt.Sprintf("TIMEDAY Exepcted %v not equal with result %v", expected, result)
 	assert.Equal(t, check, true, errString)
 }
 
 func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) {
-	log.Printf("TIMEALL EXPECTED LEN %v, ACTUAL %v", len(expectedTimeAll), len(resultTimeAll))
 	check, expected, result := checkEqualTimeAll(expectedTimeAll, resultTimeAll)
 	errString := fmt.Sprintf("TIMEALL Exepcted %v not equal with result %v", expected, result)
 	assert.Equal(t, true, check, errString)
@@ -96,8 +93,8 @@ func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll [
 func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
 	var wg sync.WaitGroup
 
-	insertChannel := make(chan fixture.InsertJob, 16)
-	numWorkers := runtime.NumCPU()
+	insertChannel := make(chan fixture.InsertJob, 1)
+	numWorkers := 1
 	for i := 0; i < numWorkers; i++ {
 		wg.Add(1)
 		go func() {
@@ -108,13 +105,22 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 
 	userList := fixture.CreateUsersFromJsonFile(db, ctx, insertChannel)
 	categoryList := fixture.CreateCategoriesFromJsonFile(db, ctx, insertChannel)
-	intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
 
 	timeDayChan := make(chan []model.TimeDay)
 	timeAllChan := make(chan []model.TimeAll)
+	intervalChan := make(chan []model.Interval)
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
+		intervalChan <- intervals
+		close(intervalChan)
+	}()
+	wg.Wait()
+	intervals := <-intervalChan
 
 	wg.Add(2)
-
 	go func() {
 		defer wg.Done()
 		timeDay := fixture.CreateManyTimeDay(db, ctx, intervals, insertChannel)
@@ -139,7 +145,6 @@ func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []mod
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
 	filteredInterval := repository.FilterIntervalsEqualPipeline(intervals)
-	log.Printf("AFETR FILTER %v", len(filteredInterval))
 
 	ta := arrangeTimeAll(filteredInterval, timeAll)
 	td := arrangeTimeDay(filteredInterval, timeDays)
@@ -149,7 +154,6 @@ func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeD
 
 func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay) []model.TimeDay {
 	splittedIntervalsByDays := mongodb.SplitIntervals(filteredInterval)
-	log.Printf("LEN SPLITTER, %v", len(splittedIntervalsByDays))
 
 	truncateToDay := func(ts int64) int64 {
 		return ts - ts%(24*60*60)
@@ -200,7 +204,7 @@ func arrangeTimeAll(intervals []model.Interval, timeAll []model.TimeAll) []model
 }
 
 func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.Interval {
-	pipeline := mongodb.FormPipeline()
+	pipeline := mongo.Pipeline{}
 	collection := resource.DB.Collection("Interval")
 	records, err := collection.Aggregate(ctx, pipeline)
 	assert.NoError(t, err, "Failed to aggregate intervals")
