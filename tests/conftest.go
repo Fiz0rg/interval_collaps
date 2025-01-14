@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 	"time_app/db"
+	"net/url"
 
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -32,6 +33,8 @@ type DatabaseConfig struct {
 	MONGODB_HOST     string
 	MONGODB_PORT     string
 	MONGODB_DATABASE string
+	MONGODB_USERNAME string
+	MONGODB_PASSWORD string
 }
 
 func loadDatabaseConfig() DatabaseConfig {
@@ -39,7 +42,18 @@ func loadDatabaseConfig() DatabaseConfig {
 		MONGODB_HOST:     os.Getenv("MONGODB_HOST"),
 		MONGODB_PORT:     os.Getenv("MONGODB_PORT"),
 		MONGODB_DATABASE: os.Getenv("MONGODB_DATABASE"),
+		MONGODB_USERNAME: os.Getenv("MONGODB_USERNAME"),
+		MONGODB_PASSWORD: os.Getenv("MONGODB_PASSWORD"),
 	}
+}
+
+func allNotEmpty(values ...string) bool {
+	for _, v := range values {
+		if v == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func TestInitResource() (*db.Resource, error) {
@@ -52,8 +66,16 @@ func TestInitResource() (*db.Resource, error) {
 	dbName := config.Database.MONGODB_DATABASE
 	dbPort := config.Database.MONGODB_PORT
 	dbHost := config.Database.MONGODB_HOST
+	dbUSERNAME := url.QueryEscape(config.Database.MONGODB_USERNAME)
+	dbPASSWORD := url.QueryEscape(config.Database.MONGODB_PASSWORD)
 
-	URI := fmt.Sprintf("mongodb://%s:%s/authSource=%s&retryWrites=true&w=majority", dbHost, dbPort, dbName)
+	authData := ""
+	if allNotEmpty(dbPASSWORD, dbUSERNAME) {
+		authData = fmt.Sprintf("%v:%v@", dbUSERNAME, dbPASSWORD)
+	}
+
+	URI := fmt.Sprintf("mongodb://%s%s:%s/authSource=%s&retryWrites=true&w=majority", authData, dbHost, dbPort, dbName)
+	fmt.Println(URI)
 	// wc := &writeconcern.WriteConcern{W: 1}
 	clientOpts := options.Client().ApplyURI(URI)
 

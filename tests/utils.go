@@ -17,6 +17,6 @@ func CleanupTestData(resource *db.Resource) {
 	collectionList := []mongo.Collection{*intervalCollection, *timeAllCollection, *timeDayCollection,
 		*userCollection, *categoryCollection}
 	for _, coll := range collectionList {
-		coll.Database().Drop(context.TODO())
+		coll.Drop(context.TODO())
 	}
 }

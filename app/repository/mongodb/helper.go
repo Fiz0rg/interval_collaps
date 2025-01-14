@@ -20,7 +20,6 @@ func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *
 	}
 
 	p += len(intervals)
-	log.Printf("PPPPPPPPPPPPPPPppp %v", p)
 
 	copyIntervals := make([]model.Interval, len(intervals))
 	copy(copyIntervals, intervals)
