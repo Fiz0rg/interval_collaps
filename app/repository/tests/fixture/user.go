@@ -9,6 +9,23 @@ import (
 	"time_app/db"
 )
 
+func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int) []model.User {
+	userList := make([]model.User, 0, lenList)
+	for i := 0; i < lenList; i++ {
+		user := model.User{
+			UUID:  GenUUID(),
+			NAME:  genName(),
+			EMAIL: genString(),
+		}
+		userList = append(userList, user)
+	}
+
+	collection := db.DB.Collection("User")
+	loadDataToDatabase(context, userList, collection, lenList)
+
+	return userList
+}
+
 func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.User {
 	collection := db.DB.Collection("User")
 	filename := "timeappdb.User500_20_280_v2.json"

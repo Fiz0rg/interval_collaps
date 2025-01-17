@@ -10,6 +10,26 @@ import (
 	"time_app/db"
 )
 
+func CreateTimeDayList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeDay {
+	timeDayList := make([]model.TimeDay, 0, len(categoryList))
+	for _, category := range categoryList {
+		timeDay := model.TimeDay{
+			UUID:         "",
+			UserUUID:     category.UserUUID,
+			CategoryUUID: category.UUID,
+			TimeDay:      0,
+			TimeTotal:    100,
+		}
+		timeDayList = append(timeDayList, timeDay)
+	}
+
+	collection := db.DB.Collection("TimeDay")
+	batchSize := 50_000
+	loadDataToDatabase(context, timeDayList, collection, batchSize)
+
+	return timeDayList
+}
+
 func CreateManyTimeDay(
 	resource *db.Resource,
 	ctx context.Context,

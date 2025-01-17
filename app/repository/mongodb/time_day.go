@@ -24,7 +24,6 @@ func updateTimeDayCollection(
 		fmt.Printf("MAKE IT IN LOGGER) Failed to initialize logger: %v\n", err)
 	}
 	defer logfile.Close()
-	intervals = SplitIntervals(intervals)
 
 	batchSize := 6_000
 	updatesChanes := make(chan []mongo.WriteModel, 10)
@@ -46,11 +45,15 @@ func updateTimeDayCollection(
 		}
 	}()
 
+	truncateToDay := func(ts int64) int64 {
+		return ts - ts%(24*60*60)
+	}
+
 	userTimeDays := make(map[string]model.TimeDay)
 	for _, interval := range intervals {
 		t := time.Unix(interval.StartedAt, 0)
 		year, month, day := t.Date()
-		key := fmt.Sprintf("%v:%v:%v:%v:%v", interval.UserUUID, interval.CategoryUUID, year, month, day)
+		key := fmt.Sprintf("%v:%v:%v", interval.UserUUID, interval.CategoryUUID, truncateToDay(interval.StartedAt))
 
 		if item, exist := userTimeDays[key]; exist {
 			item.TimeTotal += int(*interval.EndAt - interval.StartedAt)
@@ -59,8 +62,8 @@ func updateTimeDayCollection(
 			td := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 			timeDay := td.Unix()
 			newItem := model.TimeDay{
-				UserUUID:     item.UserUUID,
-				CategoryUUID: item.CategoryUUID,
+				UserUUID:     interval.UserUUID,
+				CategoryUUID: interval.CategoryUUID,
 				TimeDay:      timeDay,
 				TimeTotal:    int(*interval.EndAt - interval.StartedAt),
 			}

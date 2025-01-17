@@ -71,44 +71,23 @@ func defaultCategory(user model.User, pos *int, active *bool) model.Category {
 	return obj
 }
 
-func CreateManyCategories(
-	resource *db.Resource,
-	ctx context.Context,
-	user *model.User,
-	amount *int,
-	channel chan<- InsertJob,
-) []model.Category {
-	if user == nil {
-		panic("User not provided")
-	}
-	if amount == nil {
-		a := 4
-		amount = &a
-	}
-
-	collection := resource.DB.Collection("Category")
-	batchSize := 10_000
-
-	res := make([]model.Category, 0)
-	itemList := make([]interface{}, 0)
-	for i := 0; i < *amount; i++ {
-		pos := int(i)
-		category := defaultCategory(*user, &pos, nil)
-		itemList = append(itemList, category)
-		res = append(res, category)
-
-		if len(itemList) == batchSize {
-			channel <- InsertJob{Collection: collection, Items: itemList}
-			itemList = []interface{}{}
+func CreateArrangeCategoryList(context context.Context, db *db.Resource, userList []model.User, lenList int) []model.Category {
+	categoryList := make([]model.Category, 0, lenList)
+	for i := 0; i < lenList; i++ {
+		pos := 1
+		for _, user := range userList {
+			active := true
+			category := defaultCategory(user, &pos, &active)
+			pos += 1
+			categoryList = append(categoryList, category)
 		}
 	}
-	if len(itemList) != 0 {
-		channel <- InsertJob{Collection: collection, Items: itemList}
-	}
-	itemList = nil
 
-	return res
+	collection := db.DB.Collection("Category")
+	batchSize := 50_000
+	loadDataToDatabase(context, categoryList, collection, batchSize)
 
+	return categoryList
 }
 
 func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Category {

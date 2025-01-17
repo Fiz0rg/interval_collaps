@@ -6,7 +6,6 @@ import (
 	"log"
 	"os"
 	"runtime/pprof"
-	"sync"
 	"testing"
 	"time"
 	"time_app/app/repository"
@@ -19,7 +18,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func WriteHeapProfile() {
@@ -50,97 +48,75 @@ func WriteHeapProfile() {
 // 	log.Println("Stopped CPU profiling")
 // }
 
-func TestTimeCount(t *testing.T) {
-	ctx, cancel := repository.InitContext(100 * time.Second)
+// go test -run ^TestTimeCollapsing$ ./app/repository/tests -v
+func TestTimeCollapsing(t *testing.T) {
+	context, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
 	db := test_config.TestDB
-
 	require.NotNil(t, db, "Database connection should not be nil")
 
 	defer t.Cleanup(func() {
 		time.Sleep(10 * time.Microsecond)
 		test_config.CleanupTestData(db)
 	})
-	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
-	countTimeRepo := mongodb.NewCountTimeRepository(db)
 
-	err := countTimeRepo.TimeCalculation()
+	userList := fixture.CreateArrangeUserList(context, db, 2)
+	categoryList := fixture.CreateArrangeCategoryList(context, db, userList, 2)
+	intervalList := fixture.CreateArrangeIntervalList(context, db, categoryList)
+	timeAllList := fixture.CreateArrangeTimeAllList(context, db, categoryList)
+	timeDayList := fixture.CreateTimeDayList(context, db, categoryList)
 
+	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervalList, timeAllList, timeDayList)
+
+	initRepo := mongodb.NewCountTimeRepository(db)
+	err := initRepo.TimeCalculation()
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
-	resultTimeAll := getTimeAllRecords(ctx, db, t)
-	resultTimeDay := getTimeDayRecords(ctx, db, t)
-	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
 
-	checkTimeAll(t, expectedTimeAll, resultTimeAll)
-	checkTimeDay(t, expectedTimeDay, resultTimeDay)
+	resultTimeDay := getTimeDayRecords(context, db, t)
+	resultTimeAll := getTimeAllRecords(context, db, t)
+	resultIntervals := getIntervalsRecords(context, db, t)
 
-	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should be empty")
+	assert.ElementsMatch(t, resultTimeAll, arrangeTimeAll, "TimeAll result not equals")
+	assert.ElementsMatch(t, resultTimeDay, arrangeTimeDay, "TimeDay result not equals")
+
+	assert.Empty(t, resultIntervals, "Interval list should be empty after repo")
 }
 
-func checkTimeDay(t *testing.T, expectedTimeDay []model.TimeDay, resultTimeDay []model.TimeDay) {
-	check, expected, result := checkEqualTimeDay(expectedTimeDay, resultTimeDay)
-	errString := fmt.Sprintf("TIMEDAY Exepcted %v not equal with result %v", expected, result)
-	assert.Equal(t, check, true, errString)
+func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.Interval {
+	pipeline := mongodb.FormPipeline()
+	collection := resource.DB.Collection("Interval")
+	records, err := collection.Aggregate(ctx, pipeline)
+	assert.NoError(t, err, "Failed to aggregate intervals")
+
+	decodedItems := make([]model.Interval, 0)
+	err = records.All(ctx, &decodedItems)
+	assert.NoError(t, err, "Failed to decode intervals")
+	return decodedItems
 }
 
-func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) {
-	check, expected, result := checkEqualTimeAll(expectedTimeAll, resultTimeAll)
-	errString := fmt.Sprintf("TIMEALL Exepcted %v not equal with result %v", expected, result)
-	assert.Equal(t, true, check, errString)
+func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.TimeAll {
+	collection := resource.DB.Collection("TimeAll")
+	records, err := collection.Find(ctx, bson.M{})
+	assert.NoError(t, err, "Failed to find TimeAll")
+
+	res := make([]model.TimeAll, 0, 5_000_000)
+
+	err = records.All(ctx, &res)
+	assert.NoError(t, err, "Failed to decode TimeAll")
+	return res
 }
 
-func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
-	var wg sync.WaitGroup
+func getTimeDayRecords(ctx context.Context, db *db.Resource, t *testing.T) []model.TimeDay {
+	c := db.DB.Collection("TimeDay")
+	stmt, err := c.Find(ctx, bson.M{})
+	assert.NoError(t, err, "Failed to find TimeDay")
 
-	insertChannel := make(chan fixture.InsertJob, 1)
-	numWorkers := 1
-	for i := 0; i < numWorkers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			fixture.Worker(ctx, insertChannel)
-		}()
-	}
+	res := make([]model.TimeDay, 0)
 
-	userList := fixture.CreateUsersFromJsonFile(db, ctx, insertChannel)
-	categoryList := fixture.CreateCategoriesFromJsonFile(db, ctx, insertChannel)
-
-	timeDayChan := make(chan []model.TimeDay)
-	timeAllChan := make(chan []model.TimeAll)
-	intervalChan := make(chan []model.Interval)
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
-		intervalChan <- intervals
-		close(intervalChan)
-	}()
-	wg.Wait()
-	intervals := <-intervalChan
-
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		timeDay := fixture.CreateManyTimeDay(db, ctx, intervals, insertChannel)
-		timeDayChan <- timeDay
-		close(timeDayChan)
-	}()
-
-	go func() {
-		defer wg.Done()
-		timeAll := fixture.CreateManyTimeAll(db, ctx, &userList, &categoryList, insertChannel)
-		timeAllChan <- timeAll
-		close(timeAllChan)
-	}()
-
-	timeAll := <-timeAllChan
-	timeDay := <-timeDayChan
-	close(insertChannel)
-	wg.Wait()
-	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervals, timeAll, timeDay)
-	return arrangeTimeDay, arrangeTimeAll
+	err = stmt.All(ctx, &res)
+	assert.NoError(t, err, "Failed to decode TimeDay")
+	return res
 }
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
@@ -152,9 +128,7 @@ func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeD
 	return ta, td
 }
 
-func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay) []model.TimeDay {
-	splittedIntervalsByDays := mongodb.SplitIntervals(filteredInterval)
-
+func arrangeTimeDay(intervals []model.Interval, timeDays []model.TimeDay) []model.TimeDay {
 	truncateToDay := func(ts int64) int64 {
 		return ts - ts%(24*60*60)
 	}
@@ -166,7 +140,7 @@ func arrangeTimeDay(filteredInterval []model.Interval, timeDays []model.TimeDay)
 		timeDayMap[key] = &timeDays[t]
 	}
 
-	for _, interval := range splittedIntervalsByDays {
+	for _, interval := range intervals {
 		dayKey := fmt.Sprintf("%s:%s:%d", interval.UserUUID, interval.CategoryUUID, truncateToDay(interval.StartedAt))
 		if dayEntry, exists := timeDayMap[dayKey]; exists {
 			dayEntry.TimeTotal += int(*interval.EndAt) - int(interval.StartedAt)
@@ -198,45 +172,99 @@ func arrangeTimeAll(intervals []model.Interval, timeAll []model.TimeAll) []model
 	for _, v := range timeAllMap {
 		res = append(res, *v)
 	}
-	log.Printf("LEN TIMEALL, %v", len(res))
 
 	return res
 }
 
-func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.Interval {
-	pipeline := mongo.Pipeline{}
-	collection := resource.DB.Collection("Interval")
-	records, err := collection.Aggregate(ctx, pipeline)
-	assert.NoError(t, err, "Failed to aggregate intervals")
+// func TestTimeCount(t *testing.T) {
+// 	ctx, cancel := repository.InitContext(100 * time.Second)
+// 	defer cancel()
 
-	decodedItems := make([]model.Interval, 0)
-	err = records.All(ctx, &decodedItems)
-	assert.NoError(t, err, "Failed to decode intervals")
-	return decodedItems
-}
+// 	db := test_config.TestDB
 
-func getTimeAllRecords(ctx context.Context, resource *db.Resource, t *testing.T) []model.TimeAll {
-	collection := resource.DB.Collection("TimeAll")
-	records, err := collection.Find(ctx, bson.M{})
-	assert.NoError(t, err, "Failed to find TimeAll")
+// 	require.NotNil(t, db, "Database connection should not be nil")
 
-	res := make([]model.TimeAll, 0, 5_000_000)
+// 	defer t.Cleanup(func() {
+// 		time.Sleep(10 * time.Microsecond)
+// 		test_config.CleanupTestData(db)
+// 	})
+// 	expectedTimeDay, expectedTimeAll := setupTestData(db, ctx)
+// 	countTimeRepo := mongodb.NewCountTimeRepository(db)
 
-	err = records.All(ctx, &res)
-	assert.NoError(t, err, "Failed to decode TimeAll")
-	log.Printf("LEN ARR TimeAll, %v", len(res))
-	return res
-}
+// 	err := countTimeRepo.TimeCalculation()
 
-func getTimeDayRecords(ctx context.Context, db *db.Resource, t *testing.T) []model.TimeDay {
-	c := db.DB.Collection("TimeDay")
-	stmt, err := c.Find(ctx, bson.M{})
-	assert.NoError(t, err, "Failed to find TimeDay")
+// 	assert.NoError(t, err, "TimeCalculation method should be without errors")
+// 	resultTimeAll := getTimeAllRecords(ctx, db, t)
+// 	resultTimeDay := getTimeDayRecords(ctx, db, t)
+// 	intervalListAfterCount := getIntervalsRecords(ctx, db, t)
 
-	res := make([]model.TimeDay, 0, 5_000_000)
+// 	checkTimeAll(t, expectedTimeAll, resultTimeAll)
+// 	checkTimeDay(t, expectedTimeDay, resultTimeDay)
 
-	err = stmt.All(ctx, &res)
-	assert.NoError(t, err, "Failed to decode TimeDay")
-	log.Printf("LEN ARR TimeDay, %v", len(res))
-	return res
-}
+// 	assert.Empty(t, intervalListAfterCount, "Intervals list after repo should be empty")
+// }
+
+// func checkTimeDay(t *testing.T, expectedTimeDay []model.TimeDay, resultTimeDay []model.TimeDay) {
+// 	check, expected, result := checkEqualTimeDay(expectedTimeDay, resultTimeDay)
+// 	errString := fmt.Sprintf("TIMEDAY Exepcted %v not equal with result %v", expected, result)
+// 	assert.Equal(t, check, true, errString)
+// }
+
+// func checkTimeAll(t *testing.T, expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) {
+// 	check, expected, result := checkEqualTimeAll(expectedTimeAll, resultTimeAll)
+// 	errString := fmt.Sprintf("TIMEALL Exepcted %v not equal with result %v", expected, result)
+// 	assert.Equal(t, true, check, errString)
+// }
+
+// func setupTestData(db *db.Resource, ctx context.Context) ([]model.TimeDay, []model.TimeAll) {
+// 	var wg sync.WaitGroup
+
+// 	insertChannel := make(chan fixture.InsertJob, 1)
+// 	numWorkers := 1
+// 	for i := 0; i < numWorkers; i++ {
+// 		wg.Add(1)
+// 		go func() {
+// 			defer wg.Done()
+// 			fixture.Worker(ctx, insertChannel)
+// 		}()
+// 	}
+
+// 	userList := fixture.CreateUsersFromJsonFile(db, ctx, insertChannel)
+// 	categoryList := fixture.CreateCategoriesFromJsonFile(db, ctx, insertChannel)
+
+// 	timeDayChan := make(chan []model.TimeDay)
+// 	timeAllChan := make(chan []model.TimeAll)
+// 	intervalChan := make(chan []model.Interval)
+
+// 	wg.Add(1)
+// 	go func() {
+// 		defer wg.Done()
+// 		intervals := fixture.CreateIntervalsFromJsonFile(db, ctx, insertChannel)
+// 		intervalChan <- intervals
+// 		close(intervalChan)
+// 	}()
+// 	wg.Wait()
+// 	intervals := <-intervalChan
+
+// 	wg.Add(2)
+// 	go func() {
+// 		defer wg.Done()
+// 		timeDay := fixture.CreateManyTimeDay(db, ctx, intervals, insertChannel)
+// 		timeDayChan <- timeDay
+// 		close(timeDayChan)
+// 	}()
+
+// 	go func() {
+// 		defer wg.Done()
+// 		timeAll := fixture.CreateManyTimeAll(db, ctx, &userList, &categoryList, insertChannel)
+// 		timeAllChan <- timeAll
+// 		close(timeAllChan)
+// 	}()
+
+// 	timeAll := <-timeAllChan
+// 	timeDay := <-timeDayChan
+// 	close(insertChannel)
+// 	wg.Wait()
+// 	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervals, timeAll, timeDay)
+// 	return arrangeTimeDay, arrangeTimeAll
+// }

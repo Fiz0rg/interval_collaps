@@ -81,3 +81,11 @@ func getFilePath(filename string) string {
 
 	return filePath
 }
+
+func convertToInterfaceSlice[T any](items []T) []interface{} {
+	interfaceSlice := make([]interface{}, len(items))
+	for i, item := range items {
+		interfaceSlice[i] = item
+	}
+	return interfaceSlice
+}

@@ -31,6 +31,7 @@ func updateTimeAllCollection(
 		if item, exists := userCategoryMap[key]; exists {
 			item.TotalIntervalTime += *i.EndAt - i.StartedAt
 			userCategoryMap[key] = item
+
 		} else {
 			newItem := model.UserCategoryDTO{
 				UserUUID:          i.UserUUID,

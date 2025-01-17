@@ -9,39 +9,6 @@ import (
 	"time_app/db"
 )
 
-// func CreateOneTimeAll(
-// 	resource *db.Resource,
-// 	ctx context.Context,
-// 	category *model.Category,
-// 	user *model.User,
-// 	obj *model.TimeAll,
-// ) model.TimeAll {
-
-// 	if user == nil || category == nil {
-// 		panic("You have to provide correct params")
-// 	}
-
-// 	c := resource.DB.Collection("TimeAll")
-// 	if obj == nil {
-// 		obj = defaultTimeAll(user, category)
-
-// 	}
-// 	stmt, err := c.InsertOne(ctx, obj)
-// 	if err != nil {
-// 		log.Printf("Insert TimeAll ERROR, %v", err)
-// 	}
-
-// 	fltr := bson.M{"_id": stmt.InsertedID}
-// 	created_obj := c.FindOne(ctx, fltr)
-
-// 	var res model.TimeAll
-// 	err = created_obj.Decode(&res)
-// 	if err != nil {
-// 		log.Printf("Decode TimeAll ERROR, %v", err)
-// 	}
-// 	return res
-// }
-
 func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
 	t := model.TimeAll{
 		UUID:         GenUUID(),
@@ -50,6 +17,25 @@ func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
 		TimeTotal:    int64(rand.Intn(1000)),
 	}
 	return &t
+}
+
+func CreateArrangeTimeAllList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeAll {
+	timeAllList := make([]model.TimeAll, 0, len(categoryList))
+	for _, category := range categoryList {
+		item := model.TimeAll{
+			UUID:         "",
+			UserUUID:     category.UserUUID,
+			CategoryUUID: category.UUID,
+			TimeTotal:    int64(100),
+		}
+		timeAllList = append(timeAllList, item)
+	}
+
+	collection := db.DB.Collection("TimeAll")
+	batchSize := 50_000
+	loadDataToDatabase(context, timeAllList, collection, batchSize)
+
+	return timeAllList
 }
 
 func CreateManyTimeAll(

@@ -14,7 +14,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-func (repo *CountTimeRepositoryImpl) getIntervalRecords(ctx context.Context) error {
+func (repo *CountTimeRepositoryImpl) intervalCollapsing(ctx context.Context) error {
 	// logger, logfile, err := repository.Logger()
 	// if err != nil {
 	// 	fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)

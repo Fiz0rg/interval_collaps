@@ -4,15 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"time"
 	"time_app/db"
-	"net/url"
 
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
-	// "go.mongodb.org/mongo-driver/mongo/writeconcern"
 )
 
 type config struct {
@@ -75,8 +74,6 @@ func TestInitResource() (*db.Resource, error) {
 	}
 
 	URI := fmt.Sprintf("mongodb://%s%s:%s/authSource=%s&retryWrites=true&w=majority", authData, dbHost, dbPort, dbName)
-	fmt.Println(URI)
-	// wc := &writeconcern.WriteConcern{W: 1}
 	clientOpts := options.Client().ApplyURI(URI)
 
 	client, err := mongo.Connect(ctx, clientOpts)

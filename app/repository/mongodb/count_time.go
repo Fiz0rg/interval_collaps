@@ -38,7 +38,7 @@ func (repo *CountTimeRepositoryImpl) TimeCalculation() error {
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()
 
-	err := repo.getIntervalRecords(ctx)
+	err := repo.intervalCollapsing(ctx)
 
 	if err != nil {
 		log.Printf("Err time collapsing, %v", err)
