@@ -2,7 +2,7 @@ package test
 
 import (
 	"fmt"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
 )
 
 func checkEqualTimeAll(expectedTimeAll []model.TimeAll, resultTimeAll []model.TimeAll) (bool, model.TimeAll, model.TimeAll) {

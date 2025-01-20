@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"log"
 	"os"
-	"time_app/app/repository/model"
 	"time_app/db"
+	"time_app/internal/domain/model"
 )
 
 func CreateArrangeIntervalList(ctx context.Context, db *db.Resource, categoryList []model.Category) []model.Interval {

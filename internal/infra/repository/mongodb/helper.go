@@ -1,18 +1,17 @@
-package mongodb
+package repository
 
 import (
 	"context"
 	"fmt"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	"log"
 	"sync"
 	"time"
-	"time_app/app/repository/model"
-
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"time_app/internal/domain/model"
 )
 
-func intervalCollapsing(repo *CountTimeRepositoryImpl, ctx context.Context, wg *sync.WaitGroup, wgErr *sync.WaitGroup, intervals []model.Interval) {
+func intervalCollapsing(repo *TimeCollapsingRepositoryImpl, ctx context.Context, wg *sync.WaitGroup, wgErr *sync.WaitGroup, intervals []model.Interval) {
 	if len(intervals) == 0 {
 		return
 	}

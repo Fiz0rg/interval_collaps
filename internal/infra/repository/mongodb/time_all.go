@@ -1,21 +1,39 @@
-package mongodb
+package repository
 
 import (
 	"context"
 	"fmt"
 	"sync"
-	"time_app/app/repository"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
+	"time_app/internal/dto"
+	"time_app/internal/infra/db"
+	"time_app/internal/infra/repository"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
-func updateTimeAllCollection(
+type TimeAllRepositoryImpl struct {
+	resource   *db.Resource
+	collection *mongo.Collection
+}
+
+type TimeAllRepository interface {
+	updateTimeAllCollection(context.Context, *sync.WaitGroup, *sync.WaitGroup, []model.Interval)
+}
+
+func NewTimeAllRepository(db *db.Resource) TimeAllRepository {
+	collection := db.DB.Collection("TimeAll")
+	return &TimeAllRepositoryImpl{
+		resource:   db,
+		collection: collection,
+	}
+}
+
+func (repo *TimeAllRepositoryImpl) updateTimeAllCollection(
 	ctx context.Context,
 	wgUpdate *sync.WaitGroup,
 	wgErr *sync.WaitGroup,
-	collection *mongo.Collection,
 	intervals []model.Interval,
 ) {
 	logger, logfile, err := repository.Logger()
@@ -24,7 +42,7 @@ func updateTimeAllCollection(
 	}
 	defer logfile.Close()
 
-	userCategoryMap := make(map[string]model.UserCategoryDTO)
+	userCategoryMap := make(map[string]dto.UserCategoryDTO)
 
 	for _, i := range intervals {
 		key := i.UserUUID + i.CategoryUUID
@@ -33,7 +51,7 @@ func updateTimeAllCollection(
 			userCategoryMap[key] = item
 
 		} else {
-			newItem := model.UserCategoryDTO{
+			newItem := dto.UserCategoryDTO{
 				UserUUID:          i.UserUUID,
 				CategoryUUID:      i.CategoryUUID,
 				TotalIntervalTime: *i.EndAt - i.StartedAt,
@@ -57,7 +75,7 @@ func updateTimeAllCollection(
 	go func() {
 		defer wgUpdate.Done()
 		for updateBatch := range updatesChannel {
-			updatePerformBulkWrite(ctx, collection, updateBatch, errorUpdateChannel)
+			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorUpdateChannel)
 		}
 	}()
 

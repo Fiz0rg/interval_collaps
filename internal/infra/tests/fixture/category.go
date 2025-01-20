@@ -6,8 +6,8 @@ import (
 	"log"
 	"math/rand"
 	"os"
-	"time_app/app/repository/model"
 	"time_app/db"
+	"time_app/internal/domain/model"
 
 	"go.mongodb.org/mongo-driver/bson"
 )

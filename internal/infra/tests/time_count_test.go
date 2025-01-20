@@ -8,11 +8,9 @@ import (
 	"runtime/pprof"
 	"testing"
 	"time"
-	"time_app/app/repository"
-	"time_app/app/repository/model"
-	"time_app/app/repository/mongodb"
-	"time_app/app/repository/tests/fixture"
 	"time_app/db"
+	"time_app/internal/domain/model"
+	"time_app/internal/infra/repository"
 	test_config "time_app/tests"
 
 	"github.com/stretchr/testify/assert"
@@ -69,7 +67,7 @@ func TestTimeCollapsing(t *testing.T) {
 
 	arrangeTimeAll, arrangeTimeDay := getArrangeResult(intervalList, timeAllList, timeDayList)
 
-	initRepo := mongodb.NewCountTimeRepository(db)
+	initRepo := repository.NewCountTimeRepository(db)
 	err := initRepo.TimeCalculation()
 	assert.NoError(t, err, "TimeCalculation method should be without errors")
 

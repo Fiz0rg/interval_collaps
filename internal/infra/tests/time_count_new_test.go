@@ -8,14 +8,12 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"time_app/app/repository"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
+	"time_app/internal/infra/repository"
 	test_config "time_app/tests"
-	
+
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/mongo"
-	// "time_app/app/repository/mongodb"
-	// "github.com/stretchr/testify/assert"
 )
 
 type Model interface {
@@ -53,7 +51,6 @@ func loadToDB[T Model](ctx context.Context, collection *mongo.Collection, items 
 	}
 }
 
-
 func TestTimeNewCount(t *testing.T) {
 	// User read
 	users, err := loadJSONData[model.User]("timeappdb.User500_20_280_v2.json")
@@ -78,7 +75,6 @@ func TestTimeNewCount(t *testing.T) {
 		return
 	}
 	fmt.Printf("Size intervals: %v\n", len(intervals))
-
 
 	ctx, cancel := repository.InitContext(100 * time.Second)
 	defer cancel()

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"os"
 	"time"
-	"time_app/db"
+	"time_app/internal/infra/db"
 
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"

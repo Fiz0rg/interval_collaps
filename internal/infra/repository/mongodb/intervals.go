@@ -1,4 +1,4 @@
-package mongodb
+package repository
 
 import (
 	"context"
@@ -6,15 +6,36 @@ import (
 	"log"
 	"sync"
 	"time"
-	"time_app/app/repository"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
+	"time_app/internal/infra/db"
+	"time_app/internal/infra/repository"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-func (repo *CountTimeRepositoryImpl) intervalCollapsing(ctx context.Context) error {
+type IntervalRepositoryImpl struct {
+	resource   *db.Resource
+	collection *mongo.Collection
+}
+
+// Интерфейс для репозитория
+type IntervalRepository interface {
+	GetIntervals(ctx context.Context) error
+	DeleteUnnecessaryIntervals(ctx context.Context, wgUpdate, wgErr *sync.WaitGroup, collection *mongo.Collection, intervals []model.Interval) error
+}
+
+// Конструктор для репозитория
+func NewIntervalRepository(db *db.Resource) IntervalRepository {
+	collection := db.DB.Collection("Interval")
+	return &IntervalRepositoryImpl{
+		resource:   db,
+		collection: collection,
+	}
+}
+
+func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context) error {
 	// logger, logfile, err := repository.Logger()
 	// if err != nil {
 	// 	fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
@@ -24,7 +45,7 @@ func (repo *CountTimeRepositoryImpl) intervalCollapsing(ctx context.Context) err
 	batchSize := 50_000
 
 	opts := options.Aggregate().SetBatchSize(int32(batchSize))
-	cursor, err := repo.intervalCollection.Aggregate(ctx, pipeline, opts)
+	cursor, err := repo.collection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
 		log.Printf("Get interval method error: %v", err)
 		return err
@@ -90,7 +111,7 @@ func (repo *CountTimeRepositoryImpl) intervalCollapsing(ctx context.Context) err
 	return nil
 }
 
-func deleteUnnecessaryIntervals(
+func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 	ctx context.Context,
 	wgDelete *sync.WaitGroup,
 	wgError *sync.WaitGroup,

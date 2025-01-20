@@ -1,18 +1,36 @@
-package mongodb
+package repository
 
 import (
 	"context"
 	"fmt"
 	"sync"
 	"time"
-	"time_app/app/repository"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
+	"time_app/internal/infra/db"
+	"time_app/internal/infra/repository"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
-func updateTimeDayCollection(
+type TimeDayRepositoryImpl struct {
+	resource   *db.Resource
+	collection *mongo.Collection
+}
+
+type TimeDayRepository interface {
+	updateTimeDayCollection(context.Context, *sync.WaitGroup, *sync.WaitGroup, *mongo.Collection, []model.Interval)
+}
+
+func NewTimeDayRepository(db *db.Resource) TimeDayRepository {
+	collection := db.DB.Collection("TimeDay")
+	return &TimeDayRepositoryImpl{
+		resource:   db,
+		collection: collection,
+	}
+}
+
+func (repo *TimeDayRepositoryImpl) updateTimeDayCollection(
 	ctx context.Context,
 	wgUpdate *sync.WaitGroup,
 	wgError *sync.WaitGroup,

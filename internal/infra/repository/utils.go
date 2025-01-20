@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 	"time"
-	"time_app/app/repository/model"
+	"time_app/internal/domain/model"
 )
 
 func InitContext(timeout time.Duration) (context.Context, context.CancelFunc) {
