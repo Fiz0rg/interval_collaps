@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"time_app/db"
 	"time_app/internal/domain/model"
+	"time_app/internal/infra/db"
 	"time_app/internal/infra/repository"
 )
 
@@ -38,9 +38,8 @@ func CreateManyTimeDay(
 
 	copyIntervals := make([]model.Interval, len(intervals))
 	copy(copyIntervals, intervals)
-	repository.
-		copyIntervals = repository.FilterIntervalsEqualPipeline(copyIntervals)
-	copyIntervals = repository.SplitIntervals(copyIntervals)
+	copyIntervals = repository.FilterIntervalsEqualPipeline(copyIntervals)
+	copyIntervals = model.SplitIntervals(copyIntervals)
 
 	batchSize := 100_000
 	timeDayMap := make(map[string]model.TimeDay, batchSize)

@@ -2,12 +2,9 @@ package repository
 
 import (
 	"context"
-	"fmt"
 	"sync"
-	"time_app/internal/domain/model"
 	"time_app/internal/dto"
 	"time_app/internal/infra/db"
-	"time_app/internal/infra/repository"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -19,7 +16,7 @@ type TimeAllRepositoryImpl struct {
 }
 
 type TimeAllRepository interface {
-	updateTimeAllCollection(context.Context, *sync.WaitGroup, *sync.WaitGroup, []model.Interval)
+	UpdateTimeAllCollection(context.Context, map[string]dto.UserCategoryDTO)
 }
 
 func NewTimeAllRepository(db *db.Resource) TimeAllRepository {
@@ -30,57 +27,25 @@ func NewTimeAllRepository(db *db.Resource) TimeAllRepository {
 	}
 }
 
-func (repo *TimeAllRepositoryImpl) updateTimeAllCollection(
+func (repo *TimeAllRepositoryImpl) UpdateTimeAllCollection(
 	ctx context.Context,
-	wgUpdate *sync.WaitGroup,
-	wgErr *sync.WaitGroup,
-	intervals []model.Interval,
+	updateItems map[string]dto.UserCategoryDTO,
 ) {
-	logger, logfile, err := repository.Logger()
-	if err != nil {
-		fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
-	}
-	defer logfile.Close()
-
-	userCategoryMap := make(map[string]dto.UserCategoryDTO)
-
-	for _, i := range intervals {
-		key := i.UserUUID + i.CategoryUUID
-		if item, exists := userCategoryMap[key]; exists {
-			item.TotalIntervalTime += *i.EndAt - i.StartedAt
-			userCategoryMap[key] = item
-
-		} else {
-			newItem := dto.UserCategoryDTO{
-				UserUUID:          i.UserUUID,
-				CategoryUUID:      i.CategoryUUID,
-				TotalIntervalTime: *i.EndAt - i.StartedAt,
-			}
-			userCategoryMap[key] = newItem
-		}
-	}
+	var wg sync.WaitGroup
 	batchSize := 10_000
-	updatesChannel := make(chan []mongo.WriteModel, 3)
-	errorUpdateChannel := make(chan error, 10)
+	updatesChannel := make(chan []mongo.WriteModel, 1)
+	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
 
-	wgErr.Add(1)
+	wg.Add(1)
 	go func() {
-		defer wgErr.Done()
-		for err := range errorUpdateChannel {
-			logger.Printf("(MAKE IT IN LOGGER NEXT) Error, %v\n", err)
-		}
-	}()
-
-	wgUpdate.Add(1)
-	go func() {
-		defer wgUpdate.Done()
+		defer wg.Done()
 		for updateBatch := range updatesChannel {
-			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorUpdateChannel)
+			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
 		}
 	}()
 
 	updateTimeAll := make([]mongo.WriteModel, 0, batchSize)
-	for _, item := range userCategoryMap {
+	for _, item := range updateItems {
 		timeAllFilter := bson.M{
 			"user_uuid":     item.UserUUID,
 			"category_uuid": item.CategoryUUID,
@@ -97,11 +62,10 @@ func (repo *TimeAllRepositoryImpl) updateTimeAllCollection(
 			updateTimeAll = updateTimeAll[:0]
 		}
 	}
-	userCategoryMap = nil
+	updateItems = nil
 
 	if len(updateTimeAll) > 0 {
 		updatesChannel <- updateTimeAll
 	}
 	defer close(updatesChannel)
-	defer close(errorUpdateChannel)
 }

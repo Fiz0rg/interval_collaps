@@ -6,40 +6,8 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"log"
-	"sync"
 	"time"
-	"time_app/internal/domain/model"
 )
-
-func intervalCollapsing(repo *TimeCollapsingRepositoryImpl, ctx context.Context, wg *sync.WaitGroup, wgErr *sync.WaitGroup, intervals []model.Interval) {
-	if len(intervals) == 0 {
-		return
-	}
-
-	copyIntervals := make([]model.Interval, len(intervals))
-	copy(copyIntervals, intervals)
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		updateTimeAllCollection(ctx, wg, wgErr, repo.timeAllCollection, intervals)
-	}()
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		updateTimeDayCollection(ctx, wg, wgErr, repo.timeDayCollection, intervals)
-	}()
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		err := deleteUnnecessaryIntervals(ctx, wg, wgErr, repo.intervalCollection, intervals)
-		if err != nil {
-			log.Printf("Fail operation by deleteUnnecessaryIntervals, %v", err)
-		}
-	}()
-}
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
 	if len(updates) > 0 {

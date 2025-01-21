@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/repository"
+	"time_app/internal/utils"
 	test_config "time_app/tests"
 
 	"github.com/stretchr/testify/require"
@@ -76,7 +76,7 @@ func TestTimeNewCount(t *testing.T) {
 	}
 	fmt.Printf("Size intervals: %v\n", len(intervals))
 
-	ctx, cancel := repository.InitContext(100 * time.Second)
+	ctx, cancel := utils.InitContext(100 * time.Second)
 	defer cancel()
 
 	db := test_config.TestDB

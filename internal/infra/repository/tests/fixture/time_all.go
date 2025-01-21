@@ -5,8 +5,8 @@ import (
 	// "go.mongodb.org/mongo-driver/bson"
 	// "log"
 	"math/rand"
-	"time_app/db"
 	"time_app/internal/domain/model"
+	"time_app/internal/infra/db"
 )
 
 func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {

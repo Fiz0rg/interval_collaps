@@ -2,13 +2,10 @@ package repository
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"sync"
-	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infra/db"
-	"time_app/internal/infra/repository"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -20,13 +17,11 @@ type IntervalRepositoryImpl struct {
 	collection *mongo.Collection
 }
 
-// Интерфейс для репозитория
 type IntervalRepository interface {
-	GetIntervals(ctx context.Context) error
-	DeleteUnnecessaryIntervals(ctx context.Context, wgUpdate, wgErr *sync.WaitGroup, collection *mongo.Collection, intervals []model.Interval) error
+	GetIntervals(ctx context.Context, intervalChan chan []model.Interval) error
+	DeleteUnnecessaryIntervals(ctx context.Context, intervalsUUID []string) error
 }
 
-// Конструктор для репозитория
 func NewIntervalRepository(db *db.Resource) IntervalRepository {
 	collection := db.DB.Collection("Interval")
 	return &IntervalRepositoryImpl{
@@ -35,14 +30,9 @@ func NewIntervalRepository(db *db.Resource) IntervalRepository {
 	}
 }
 
-func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context) error {
-	// logger, logfile, err := repository.Logger()
-	// if err != nil {
-	// 	fmt.Printf("(MAKE IT IN LOGGER NEXT) Failed to initialize logger: %v\n", err)
-	// }
-	// defer logfile.Close()
+func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalChan chan []model.Interval) error {
 	pipeline := FormPipeline()
-	batchSize := 50_000
+	batchSize := 100_000
 
 	opts := options.Aggregate().SetBatchSize(int32(batchSize))
 	cursor, err := repo.collection.Aggregate(ctx, pipeline, opts)
@@ -53,20 +43,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context) error {
 	defer cursor.Close(ctx)
 
 	var wg sync.WaitGroup
-	var wgErr sync.WaitGroup
 
-	workers := 3
-	batchChan := make(chan []model.Interval, 6)
-
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for batch := range batchChan {
-				intervalCollapsing(repo, ctx, &wg, &wgErr, batch)
-			}
-		}()
-	}
 	if err := cursor.Err(); err != nil {
 		log.Printf("Cursor error: %v", err)
 		return err
@@ -86,21 +63,15 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context) error {
 		intervalBatch = append(intervalBatch, interval)
 
 		if len(intervalBatch) == batchSize {
-			batchChan <- intervalBatch
+			intervalChan <- intervalBatch
 			intervalBatch = intervalBatch[:0]
 		}
 	}
 
 	if len(intervalBatch) > 0 {
-		batchChan <- intervalBatch
+		intervalChan <- intervalBatch
 	}
 
-	if err := cursor.Err(); err != nil {
-		log.Printf("Cursor error: %v", err)
-		return err
-	}
-
-	close(batchChan)
 	wg.Wait()
 
 	if err := cursor.Err(); err != nil {
@@ -113,91 +84,33 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context) error {
 
 func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 	ctx context.Context,
-	wgDelete *sync.WaitGroup,
-	wgError *sync.WaitGroup,
-	interval_collection *mongo.Collection,
-	intervals []model.Interval,
+	intervalsUUID []string,
 ) error {
-	logger, logfile, err := repository.Logger()
-	if err != nil {
-		fmt.Printf("Failed to initialize logger: %v\n", err)
-	}
-	defer logfile.Close()
-
 	deleteChannel := make(chan []mongo.WriteModel, 5)
-	errorDeleteChannel := make(chan error, 10)
+	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
 
-	wgDelete.Add(1)
+	var wg sync.WaitGroup
+	wg.Add(1)
 	go func() {
-		defer wgDelete.Done()
+		defer wg.Done()
 		for deleteBatch := range deleteChannel {
-			deletePerfomBulkWrite(ctx, interval_collection, deleteBatch, errorDeleteChannel)
+			deletePerfomBulkWrite(ctx, repo.collection, deleteBatch, errorChanel)
 		}
 	}()
 
-	wgError.Add(1)
-	go func() {
-		defer wgError.Done()
-		for err := range errorDeleteChannel {
-			logger.Printf("Error, %v\n", err)
-		}
-	}()
-
-	batchSize := 100_000
-
-	uuidDelete := make([]string, 0, batchSize)
-
-	flushBatch := func() {
-		if len(uuidDelete) == 0 {
-			return
-		}
-		filter := bson.M{"uuid": bson.M{"$in": uuidDelete}}
-		_, err := interval_collection.DeleteMany(ctx, filter)
-		if err != nil {
-			logger.Printf("Error deleting intervals: %v", err)
-			errorDeleteChannel <- err
-		}
-		uuidDelete = uuidDelete[:0]
-	}
-	for _, i := range intervals {
-		uuidDelete = append(uuidDelete, i.UUID)
-
-		if len(uuidDelete) == batchSize {
-			flushBatch()
-		}
+	if len(intervalsUUID) == 0 {
+		return nil
 	}
 
-	flushBatch()
+	filter := bson.M{"uuid": bson.M{"$in": intervalsUUID}}
+	_, err := repo.collection.DeleteMany(ctx, filter)
+	if err != nil {
+		log.Printf("(MAKE IT IN LOGGER) Delete interval method error: %v", err)
+	}
+
 	close(deleteChannel)
-	close(errorDeleteChannel)
+	wg.Wait()
 	return nil
-}
-
-// If the interval spans several days, we divide it by days.
-func SplitIntervals(intervals []model.Interval) []model.Interval {
-	var subIntervals []model.Interval
-
-	for _, i := range intervals {
-		start := time.Unix(i.StartedAt, 0)
-		end := time.Unix(*i.EndAt, 0)
-
-		for current := start; current.Before(end); {
-			endOfDay := time.Date(current.Year(), current.Month(), current.Day(), 23, 59, 59, 0, current.Location())
-			if endOfDay.After(end) {
-				endOfDay = end
-			}
-			i := model.Interval{
-				UUID:         i.UUID,
-				UserUUID:     i.UserUUID,
-				CategoryUUID: i.CategoryUUID,
-				StartedAt:    current.Unix(),
-				EndAt:        repository.IntPtr(endOfDay.Unix()),
-			}
-			subIntervals = append(subIntervals, i)
-			current = endOfDay.Add(time.Second)
-		}
-	}
-	return subIntervals
 }
 
 func FormPipeline() mongo.Pipeline {

@@ -2,10 +2,12 @@ package main
 
 import (
 	"log"
+	"time"
 	"time_app/config"
 	"time_app/internal/infra/db"
 	"time_app/internal/infra/repository/mongodb"
 	usecase "time_app/internal/use_case"
+	"time_app/internal/utils"
 )
 
 func main() {
@@ -24,6 +26,13 @@ func main() {
 	timeDayRepo := repository.NewTimeDayRepository(resource)
 
 	uc := usecase.NewTimeCollapsUseCase(resource, intervalRepo, timeAllRepo, timeDayRepo)
-	result := uc.TimeCollapsing()
+
+	context, cancel := utils.InitContext(15 * time.Second)
+	defer cancel()
+
+	resultErr := uc.TimeCollapsing(context)
+	if resultErr != nil {
+		log.Printf("(MAKE IT IN LOGGER NEXT) Err in main func time collapsing %v", resultErr)
+	}
 
 }
