@@ -3,10 +3,13 @@ package fixture
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"fmt"
 	"os"
+	"time_app/infra/logger"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
+
+	"go.uber.org/zap"
 )
 
 func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int) []model.User {
@@ -27,13 +30,17 @@ func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int
 }
 
 func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.User {
+	logger := logger.GetLogger()
 	collection := db.DB.Collection("User")
 	filename := "timeappdb.User500_20_280_v2.json"
 
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("(MAKE IT IN LOGGER) error opening file %s: %v", filename, err)
+		logger.Error("Open file error",
+			zap.Error(err),
+			zap.String("Filename", fmt.Sprintf("%v", filename)),
+		)
 	}
 	defer file.Close()
 
@@ -41,7 +48,9 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	_, err = decoder.Token()
 
 	if err != nil {
-		panic("(MAKE IT IN LOGGER) Decoder Token User")
+		logger.Panic("Token error '[' error",
+			zap.Error(err),
+		)
 	}
 
 	batchSize := 10_000
@@ -52,7 +61,9 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 		var item model.User
 		err = decoder.Decode(&item)
 		if err != nil {
-			log.Printf("(MAKE IT IN LOGGER) Decode file %v error", filename)
+			logger.Error("Decode item error",
+				zap.Error(err),
+			)
 		}
 
 		insertItems = append(insertItems, item)

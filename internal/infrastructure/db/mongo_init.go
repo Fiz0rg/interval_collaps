@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"time"
 	"time_app/config"
+	"time_app/infra/logger"
 
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.uber.org/zap"
 )
 
 type Resource struct {
@@ -18,12 +20,17 @@ type Resource struct {
 }
 
 func InitResource(config *config.Config) (*Resource, error) {
+	logger := logger.GetLogger()
 	contextExpireSeconds := config.Database.MONGODB_EXPIRE_SECONDS
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(contextExpireSeconds)*time.Second)
+	defer cancel()
 
 	err := godotenv.Load()
 	if err != nil {
 		log.Fatalf("Err get config for database, %v", err)
+		logger.Error("Get config for database error",
+			zap.Error(err),
+		)
 	}
 
 	dbName := config.Database.MONGODB_DATABASE
@@ -41,18 +48,19 @@ func InitResource(config *config.Config) (*Resource, error) {
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uriForm))
 
 	if err != nil {
-		log.Fatalf("Failed to connect to MongoDB: %v", err)
+		logger.Error("Failed connection to MongoDB error",
+			zap.Error(err),
+		)
 		return nil, err
 	}
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
-		log.Fatalf("Failed to ping MongoDB: %v", err)
+		logger.Error("Ping to MongoDB error",
+			zap.Error(err),
+		)
 	}
 	fmt.Println("Connected to MongoDB!")
-
-	defer cancel()
-
 	return &Resource{DB: client.Database(dbName)}, nil
 }
 

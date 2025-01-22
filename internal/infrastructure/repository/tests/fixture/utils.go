@@ -2,32 +2,19 @@ package fixture
 
 import (
 	"context"
+	"fmt"
+	"log"
+	"path/filepath"
+	"runtime"
+	"time"
+	"time_app/infra/logger"
+
 	"github.com/brianvoe/gofakeit"
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
-	"log"
-	"os"
-	"path/filepath"
-	"runtime"
-	"runtime/pprof"
-	"time"
+	"go.uber.org/zap"
 )
-
-func WriteHeapProfile() {
-	// Создаём файл для записи профиля памяти
-	f, err := os.Create("heap.prof")
-	if err != nil {
-		log.Fatal("could not create memory profile: ", err)
-	}
-	defer f.Close()
-
-	// Записываем профиль памяти в файл
-	if err := pprof.WriteHeapProfile(f); err != nil {
-		log.Fatal("could not write heap profile: ", err)
-	}
-	log.Println("Heap profile written to heap.prof")
-}
 
 func GetTimeNow() int64 {
 	res := time.Now()
@@ -63,6 +50,7 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 }
 
 func createIndex(collection *mongo.Collection, keys ...string) {
+	logger := logger.GetLogger()
 	indexModel := []mongo.IndexModel{}
 	for _, key := range keys {
 		k := bson.M{key: 1}
@@ -70,7 +58,10 @@ func createIndex(collection *mongo.Collection, keys ...string) {
 	}
 	_, err := collection.Indexes().CreateMany(context.TODO(), indexModel)
 	if err != nil {
-		log.Printf("Create index error, %v, in collection, %v", err, collection)
+		logger.Error("Create index error",
+			zap.Error(err),
+			zap.String("Collection", fmt.Sprintf("%v", collection.Name())),
+		)
 	}
 }
 

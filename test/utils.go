@@ -2,7 +2,7 @@ package test_config
 
 import (
 	"context"
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
 
 	"go.mongodb.org/mongo-driver/mongo"
 )

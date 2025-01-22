@@ -3,13 +3,15 @@ package fixture
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"fmt"
 	"math/rand"
 	"os"
+	"time_app/infra/logger"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
 
 	"go.mongodb.org/mongo-driver/bson"
+	"go.uber.org/zap"
 )
 
 func CreateOneCategory(
@@ -18,8 +20,9 @@ func CreateOneCategory(
 	user *model.User,
 	category *model.Category,
 ) model.Category {
+	logger := logger.GetLogger()
 	if user == nil {
-		panic("User not provided")
+		logger.Error("User not provided")
 	}
 
 	if category == nil {
@@ -32,7 +35,9 @@ func CreateOneCategory(
 	c := resource.DB.Collection("Category")
 	stmt, err := c.InsertOne(ctx, category)
 	if err != nil {
-		log.Printf("Insert Category Error, %v", err)
+		logger.Error("Insert Category error",
+			zap.Error(err),
+		)
 	}
 
 	filter := bson.M{"_id": stmt.InsertedID}
@@ -41,7 +46,9 @@ func CreateOneCategory(
 	var res model.Category
 	err = created_obj.Decode(&res)
 	if err != nil {
-		log.Printf("Decode User Error, %v", err)
+		logger.Error("Decode error",
+			zap.Error(err),
+		)
 	}
 	return res
 }
@@ -91,20 +98,26 @@ func CreateArrangeCategoryList(context context.Context, db *db.Resource, userLis
 }
 
 func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Category {
+	logger := logger.GetLogger()
 	collection := db.DB.Collection("Category")
 	filename := "timeappdb.Category500_20_280_v2.json"
 
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		log.Printf("(MAKE IT IN LOGGER) error opening file %s: %v", filename, err)
+		logger.Error("Open file error",
+			zap.Error(err),
+			zap.String("filename", fmt.Sprintf("%v", filename)),
+		)
 	}
 	defer file.Close()
 
 	decoder := json.NewDecoder(file)
 	_, err = decoder.Token()
 	if err != nil {
-		panic("(MAKE IT IN LOGGER) Decoder Token User")
+		logger.Error("Decode token '[' error",
+			zap.Error(err),
+		)
 	}
 
 	batchSize := 10_000
@@ -115,7 +128,9 @@ func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertCh
 		var item model.Category
 		err = decoder.Decode(&item)
 		if err != nil {
-			log.Printf("(MAKE IT IN LOGGER) Decode file %v error", filename)
+			logger.Error("Decode item error",
+				zap.Error(err),
+			)
 		}
 
 		insertItems = append(insertItems, item)

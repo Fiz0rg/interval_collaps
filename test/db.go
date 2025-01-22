@@ -1,7 +1,7 @@
 package test_config
 
 import (
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
 )
 
 var TestDB *db.Resource

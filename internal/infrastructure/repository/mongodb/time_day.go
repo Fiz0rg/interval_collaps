@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"

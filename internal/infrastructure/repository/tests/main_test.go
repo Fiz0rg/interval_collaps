@@ -1,16 +1,21 @@
 package test
 
 import (
-	"log"
 	"os"
 	"testing"
+	"time_app/infra/logger"
 	test_config "time_app/test"
+
+	"go.uber.org/zap"
 )
 
 func TestMain(m *testing.M) {
+	logger := logger.GetLogger()
 	err := test_config.InitTestDB()
 	if err != nil {
-		log.Fatalf("Cannot connect to database, %v", err)
+		logger.Error("Database connect error",
+			zap.Error(err),
+		)
 	}
 	code := m.Run()
 

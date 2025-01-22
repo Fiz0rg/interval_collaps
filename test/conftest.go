@@ -3,16 +3,19 @@ package test_config
 import (
 	"context"
 	"fmt"
-	"github.com/joho/godotenv"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 	"log"
 	"net/url"
 	"os"
 	"path/filepath"
 	"time"
-	"time_app/internal/infra/db"
+	"time_app/infra/logger"
+	"time_app/internal/infrastructure/db"
 	"time_app/internal/utils"
+
+	"github.com/joho/godotenv"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.uber.org/zap"
 )
 
 type config struct {
@@ -20,6 +23,7 @@ type config struct {
 }
 
 func LoadTestConfig() (*config, error) {
+	logger := logger.GetLogger()
 	rootDir := utils.GetRootDir()
 	if rootDir == "" {
 		rootDir = "."
@@ -27,7 +31,9 @@ func LoadTestConfig() (*config, error) {
 
 	envPath := filepath.Join(rootDir, "config", ".env")
 	if err := godotenv.Load(envPath); err != nil {
-		log.Panicf("ERROR GETTING ENV, %v", err)
+		logger.Panic("Getting ENV error",
+			zap.Error(err),
+		)
 	}
 
 	return &config{
@@ -63,9 +69,13 @@ func allNotEmpty(values ...string) bool {
 }
 
 func TestInitResource() (*db.Resource, error) {
+	logger := logger.GetLogger()
 	config, err_conf := LoadTestConfig()
 	if err_conf != nil {
 		log.Printf("Something wrong with config, %v", err_conf)
+		logger.Error("Config error",
+			zap.String("context", "TestInitResource"),
+		)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 
@@ -87,12 +97,17 @@ func TestInitResource() (*db.Resource, error) {
 
 	if err != nil {
 		log.Fatalf("Failed to connect to MongoDB: %v", err)
+		logger.Error("Failed to connect to MongoDB",
+			zap.Error(err),
+		)
 		return nil, err
 	}
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
-		log.Fatalf("Failed to ping MongoDB: %v", err)
+		logger.Error("Failed to ping to MongoDB",
+			zap.Error(err),
+		)
 	}
 	fmt.Println("Connected to MongoDB!")
 

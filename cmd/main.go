@@ -4,8 +4,8 @@ import (
 	"log"
 	"time"
 	"time_app/config"
-	"time_app/internal/infra/db"
-	mongo_repo "time_app/internal/infra/repository/mongodb"
+	"time_app/internal/infrastructure/db"
+	mongo_repo "time_app/internal/infrastructure/repository/mongodb"
 	usecase "time_app/internal/use_case"
 	"time_app/internal/utils"
 )

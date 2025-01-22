@@ -7,8 +7,8 @@ import (
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/dto"
-	"time_app/internal/infra/db"
-	repository "time_app/internal/infra/repository/mongodb"
+	"time_app/internal/infrastructure/db"
+	repository "time_app/internal/infrastructure/repository/mongodb"
 )
 
 type TimeCollapsUseCase struct {

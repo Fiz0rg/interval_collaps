@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/db"
-	mongo_repo "time_app/internal/infra/repository/mongodb"
+	"time_app/internal/infrastructure/db"
+	mongo_repo "time_app/internal/infrastructure/repository/mongodb"
 )
 
 func CreateTimeDayList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeDay {

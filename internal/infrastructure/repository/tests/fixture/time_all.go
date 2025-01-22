@@ -5,8 +5,11 @@ import (
 	// "go.mongodb.org/mongo-driver/bson"
 	// "log"
 	"math/rand"
+	"time_app/infra/logger"
 	"time_app/internal/domain/model"
-	"time_app/internal/infra/db"
+	"time_app/internal/infrastructure/db"
+
+	"go.uber.org/zap"
 )
 
 func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
@@ -45,8 +48,11 @@ func CreateManyTimeAll(
 	categoryList *[]model.Category,
 	chn chan InsertJob,
 ) []model.TimeAll {
+	logger := logger.GetLogger()
 	if len(*userList) == 0 {
-		panic("You have to provide User")
+		logger.Panic("User list len == 0 error",
+			zap.String("context", "fixture CreateManyTimeAll"),
+		)
 	}
 
 	batchSize := 100_000

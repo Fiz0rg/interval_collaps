@@ -4,28 +4,41 @@ import (
 	"log"
 	"os"
 	"runtime/pprof"
+	"time_app/infra/logger"
+
+	"go.uber.org/zap"
 )
 
 func WriteHeapProfile() {
+	logger := logger.GetLogger()
 	f, err := os.Create("heap.prof")
 	if err != nil {
-		log.Fatal("could not create memory profile: ", err)
+		logger.Error("Create memory profile error (WriteHeapProfile)",
+			zap.Error(err),
+		)
 	}
 	defer f.Close()
 
 	if err := pprof.WriteHeapProfile(f); err != nil {
-		log.Fatal("could not write heap profile: ", err)
+		logger.Error("Writo to memory profile error (WriteHeapProfile)",
+			zap.Error(err),
+		)
 	}
 	log.Println("Heap profile written to heap.prof")
 }
 
 func startCPUProfile() {
+	logger := logger.GetLogger()
 	f, err := os.Create("cpu.prof")
 	if err != nil {
-		log.Fatal("could not create CPU profile: ", err)
+		logger.Error("Create CPU profile error (startCPUProfile)",
+			zap.Error(err),
+		)
 	}
 	if err := pprof.StartCPUProfile(f); err != nil {
-		log.Fatal("could not start CPU profile: ", err)
+		logger.Error("START CPU profile error (startCPUProfile)",
+			zap.Error(err),
+		)
 	}
 	log.Println("Started CPU profiling")
 }
