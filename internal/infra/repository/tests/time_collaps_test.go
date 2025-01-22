@@ -9,7 +9,6 @@ import (
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infra/db"
-	"time_app/internal/infra/repository"
 	mongo_repo "time_app/internal/infra/repository/mongodb"
 	"time_app/internal/infra/repository/tests/fixture"
 	usecase "time_app/internal/use_case"
@@ -20,34 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 )
-
-// func WriteHeapProfile() {
-// 	f, err := os.Create("heap.prof")
-// 	if err != nil {
-// 		log.Fatal("could not create memory profile: ", err)
-// 	}
-// 	defer f.Close()
-
-// 	if err := pprof.WriteHeapProfile(f); err != nil {
-// 		log.Fatal("could not write heap profile: ", err)
-// 	}
-// 	log.Println("Heap profile written to heap.prof")
-// }
-
-// func startCPUProfile() {
-// 	f, err := os.Create("cpu.prof")
-// 	if err != nil {
-// 		log.Fatal("could not create CPU profile: ", err)
-// 	}
-// 	if err := pprof.StartCPUProfile(f); err != nil {
-// 		log.Fatal("could not start CPU profile: ", err)
-// 	}
-// 	log.Println("Started CPU profiling")
-// }
-// func stopCPUProfile() {
-// 	pprof.StopCPUProfile()
-// 	log.Println("Stopped CPU profiling")
-// }
 
 // go test -run ^TestTimeCollapsing$ ./internal/infra/repository/tests -v
 func TestTimeCollapsing(t *testing.T) {
@@ -123,7 +94,7 @@ func getTimeDayRecords(ctx context.Context, db *db.Resource, t *testing.T) []mod
 }
 
 func getArrangeResult(intervals []model.Interval, timeAll []model.TimeAll, timeDays []model.TimeDay) ([]model.TimeAll, []model.TimeDay) {
-	filteredInterval := repository.FilterIntervalsEqualPipeline(intervals)
+	filteredInterval := mongo_repo.FilterIntervalsEqualPipeline(intervals)
 
 	ta := arrangeTimeAll(filteredInterval, timeAll)
 	td := arrangeTimeDay(filteredInterval, timeDays)

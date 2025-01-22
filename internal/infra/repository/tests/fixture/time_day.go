@@ -6,7 +6,7 @@ import (
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infra/db"
-	"time_app/internal/infra/repository"
+	mongo_repo "time_app/internal/infra/repository/mongodb"
 )
 
 func CreateTimeDayList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeDay {
@@ -38,7 +38,7 @@ func CreateManyTimeDay(
 
 	copyIntervals := make([]model.Interval, len(intervals))
 	copy(copyIntervals, intervals)
-	copyIntervals = repository.FilterIntervalsEqualPipeline(copyIntervals)
+	copyIntervals = mongo_repo.FilterIntervalsEqualPipeline(copyIntervals)
 	copyIntervals = model.SplitIntervals(copyIntervals)
 
 	batchSize := 100_000

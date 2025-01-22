@@ -5,7 +5,7 @@ import (
 	"time"
 	"time_app/config"
 	"time_app/internal/infra/db"
-	"time_app/internal/infra/repository/mongodb"
+	mongo_repo "time_app/internal/infra/repository/mongodb"
 	usecase "time_app/internal/use_case"
 	"time_app/internal/utils"
 )
@@ -21,9 +21,9 @@ func main() {
 		panic(err)
 	}
 
-	intervalRepo := repository.NewIntervalRepository(resource)
-	timeAllRepo := repository.NewTimeAllRepository(resource)
-	timeDayRepo := repository.NewTimeDayRepository(resource)
+	intervalRepo := mongo_repo.NewIntervalRepository(resource)
+	timeAllRepo := mongo_repo.NewTimeAllRepository(resource)
+	timeDayRepo := mongo_repo.NewTimeDayRepository(resource)
 
 	uc := usecase.NewTimeCollapsUseCase(resource, intervalRepo, timeAllRepo, timeDayRepo)
 
