@@ -3,15 +3,16 @@ package test_config
 import (
 	"context"
 	"fmt"
-	"log"
-	"net/url"
-	"os"
-	"time"
-	"time_app/internal/infra/db"
-
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+	"time_app/internal/infra/db"
+	"time_app/internal/utils"
 )
 
 type config struct {
@@ -19,10 +20,16 @@ type config struct {
 }
 
 func LoadTestConfig() (*config, error) {
+	rootDir := utils.GetRootDir()
+	if rootDir == "" {
+		rootDir = "."
+	}
 
-	if err := godotenv.Load("../../../.env"); err != nil {
+	envPath := filepath.Join(rootDir, "config", ".env")
+	if err := godotenv.Load(envPath); err != nil {
 		log.Panicf("ERROR GETTING ENV, %v", err)
 	}
+
 	return &config{
 		Database: loadDatabaseConfig(),
 	}, nil

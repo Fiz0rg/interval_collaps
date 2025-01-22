@@ -4,7 +4,7 @@ import (
 	"log"
 	"os"
 	"testing"
-	test_config "time_app/tests"
+	test_config "time_app/test"
 )
 
 func TestMain(m *testing.M) {

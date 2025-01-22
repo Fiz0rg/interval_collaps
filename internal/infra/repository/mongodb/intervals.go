@@ -72,6 +72,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 		intervalChan <- intervalBatch
 	}
 
+	close(intervalChan)
 	wg.Wait()
 
 	if err := cursor.Err(); err != nil {

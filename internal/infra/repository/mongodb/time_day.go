@@ -66,6 +66,7 @@ func (repo *TimeDayRepositoryImpl) UpdateTimeDayCollection(
 	if len(updateTimeDay) > 0 {
 		updatesChanes <- updateTimeDay
 	}
-	defer close(updatesChanes)
-	defer close(errorChanel)
+	close(updatesChanes)
+	close(errorChanel)
+	wg.Wait()
 }

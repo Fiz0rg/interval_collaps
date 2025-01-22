@@ -40,12 +40,7 @@ func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
 	intervalChan := make(chan []model.Interval, 1)
 	timeDayMapForUpdateCollection := make(chan map[string]model.TimeDay, 1)
 	timeAllMapForUpdateCollection := make(chan map[string]dto.UserCategoryDTO, 1)
-	defer func() {
-		close(intervalChan)
-		close(timeDayMapForUpdateCollection)
-		close(timeAllMapForUpdateCollection)
-	}()
-
+	uc.intervalRepo.GetIntervals(ctx, intervalChan)
 	var wg sync.WaitGroup
 
 	for intervalBatch := range intervalChan {
@@ -74,18 +69,17 @@ func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
 			summedIntervals := calcualtedIntervalsForTimeAll(batch)
 			timeAllMapForUpdateCollection <- summedIntervals
 		}(intervalBatch)
+		wg.Wait()
 	}
-
 	for timeDayBatch := range timeDayMapForUpdateCollection {
 		uc.timeDayRepo.UpdateTimeDayCollection(ctx, timeDayBatch)
+		close(timeDayMapForUpdateCollection)
 	}
 	for timeAllBatch := range timeAllMapForUpdateCollection {
 		uc.timeAllRepo.UpdateTimeAllCollection(ctx, timeAllBatch)
+		close(timeAllMapForUpdateCollection)
 	}
-
-	uc.intervalRepo.GetIntervals(ctx, intervalChan)
-
-	return nil // DONT FORGET TO FIX
+	return nil // DONT FORGET TO FIX (MAKE IT IN LOGGER)
 }
 
 func calcualtedIntervalsForTimeAll(intervals []model.Interval) map[string]dto.UserCategoryDTO {

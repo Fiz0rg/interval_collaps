@@ -10,7 +10,7 @@ import (
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/utils"
-	test_config "time_app/tests"
+	test_config "time_app/test"
 
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/mongo"
