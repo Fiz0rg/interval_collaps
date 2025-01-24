@@ -20,7 +20,6 @@ type Resource struct {
 }
 
 func InitResource(config *config.Config) (*Resource, error) {
-	logger := logger.GetLogger()
 	contextExpireSeconds := config.Database.MONGODB_EXPIRE_SECONDS
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(contextExpireSeconds)*time.Second)
 	defer cancel()
@@ -28,7 +27,7 @@ func InitResource(config *config.Config) (*Resource, error) {
 	err := godotenv.Load()
 	if err != nil {
 		log.Fatalf("Err get config for database, %v", err)
-		logger.Error("Get config for database error",
+		logger.LoggerInstance.Error("Get config for database error",
 			zap.Error(err),
 		)
 	}
@@ -48,7 +47,7 @@ func InitResource(config *config.Config) (*Resource, error) {
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uriForm))
 
 	if err != nil {
-		logger.Error("Failed connection to MongoDB error",
+		logger.LoggerInstance.Error("Failed connection to MongoDB error",
 			zap.Error(err),
 		)
 		return nil, err
@@ -56,7 +55,7 @@ func InitResource(config *config.Config) (*Resource, error) {
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
-		logger.Error("Ping to MongoDB error",
+		logger.LoggerInstance.Error("Ping to MongoDB error",
 			zap.Error(err),
 		)
 	}

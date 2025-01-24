@@ -30,14 +30,13 @@ func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int
 }
 
 func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.User {
-	logger := logger.GetLogger()
 	collection := db.DB.Collection("User")
 	filename := "timeappdb.User500_20_280_v2.json"
 
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		logger.Error("Open file error",
+		logger.LoggerInstance.Error("Open file error",
 			zap.Error(err),
 			zap.String("Filename", fmt.Sprintf("%v", filename)),
 		)
@@ -48,7 +47,7 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	_, err = decoder.Token()
 
 	if err != nil {
-		logger.Panic("Token error '[' error",
+		logger.LoggerInstance.Panic("Token error '[' error",
 			zap.Error(err),
 		)
 	}
@@ -61,7 +60,7 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 		var item model.User
 		err = decoder.Decode(&item)
 		if err != nil {
-			logger.Error("Decode item error",
+			logger.LoggerInstance.Error("Decode item error",
 				zap.Error(err),
 			)
 		}

@@ -50,7 +50,6 @@ func Worker(ctx context.Context, jobs <-chan InsertJob) {
 }
 
 func createIndex(collection *mongo.Collection, keys ...string) {
-	logger := logger.GetLogger()
 	indexModel := []mongo.IndexModel{}
 	for _, key := range keys {
 		k := bson.M{key: 1}
@@ -58,7 +57,7 @@ func createIndex(collection *mongo.Collection, keys ...string) {
 	}
 	_, err := collection.Indexes().CreateMany(context.TODO(), indexModel)
 	if err != nil {
-		logger.Error("Create index error",
+		logger.LoggerInstance.Error("Create index error",
 			zap.Error(err),
 			zap.String("Collection", fmt.Sprintf("%v", collection.Name())),
 		)

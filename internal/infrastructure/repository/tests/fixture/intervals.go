@@ -45,14 +45,13 @@ func CreateArrangeIntervalList(ctx context.Context, db *db.Resource, categoryLis
 }
 
 func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Interval {
-	logger := logger.GetLogger()
 	collection := db.DB.Collection("Interval")
 	filename := "timeappdb.Interval500_20_280_v2.json"
 
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		logger.Error("Opening file error",
+		logger.LoggerInstance.Error("Opening file error",
 			zap.Error(err),
 			zap.String("Filename", fmt.Sprintf("%v", filename)),
 		)
@@ -62,7 +61,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	_, err = decoder.Token()
 
 	if err != nil {
-		logger.Error("Decode token user '[' error",
+		logger.LoggerInstance.Error("Decode token user '[' error",
 			zap.Error(err),
 		)
 	}
@@ -76,7 +75,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 		var item model.Interval
 		err = decoder.Decode(&item)
 		if err != nil {
-			logger.Error("Decode item error",
+			logger.LoggerInstance.Error("Decode item error",
 				zap.Error(err),
 				zap.String("Filename", fmt.Sprintf("%v", filename)),
 			)
@@ -95,7 +94,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	}
 
 	if _, err := decoder.Token(); err != nil {
-		logger.Error("Error reading final token ']' error",
+		logger.LoggerInstance.Error("Error reading final token ']' error",
 			zap.Error(err),
 		)
 	}

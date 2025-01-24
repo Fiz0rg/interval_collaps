@@ -10,17 +10,16 @@ import (
 )
 
 func WriteHeapProfile() {
-	logger := logger.GetLogger()
 	f, err := os.Create("heap.prof")
 	if err != nil {
-		logger.Error("Create memory profile error (WriteHeapProfile)",
+		logger.LoggerInstance.Error("Create memory profile error (WriteHeapProfile)",
 			zap.Error(err),
 		)
 	}
 	defer f.Close()
 
 	if err := pprof.WriteHeapProfile(f); err != nil {
-		logger.Error("Writo to memory profile error (WriteHeapProfile)",
+		logger.LoggerInstance.Error("Writo to memory profile error (WriteHeapProfile)",
 			zap.Error(err),
 		)
 	}
@@ -28,15 +27,14 @@ func WriteHeapProfile() {
 }
 
 func startCPUProfile() {
-	logger := logger.GetLogger()
 	f, err := os.Create("cpu.prof")
 	if err != nil {
-		logger.Error("Create CPU profile error (startCPUProfile)",
+		logger.LoggerInstance.Error("Create CPU profile error (startCPUProfile)",
 			zap.Error(err),
 		)
 	}
 	if err := pprof.StartCPUProfile(f); err != nil {
-		logger.Error("START CPU profile error (startCPUProfile)",
+		logger.LoggerInstance.Error("START CPU profile error (startCPUProfile)",
 			zap.Error(err),
 		)
 	}

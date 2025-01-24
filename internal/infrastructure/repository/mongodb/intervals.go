@@ -33,7 +33,6 @@ func NewIntervalRepository(db *db.Resource) IntervalRepository {
 }
 
 func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalChan chan []model.Interval) error {
-	logger := logger.GetLogger()
 
 	pipeline := FormPipeline()
 	batchSize := 100_000
@@ -41,7 +40,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 	opts := options.Aggregate().SetBatchSize(int32(batchSize))
 	cursor, err := repo.collection.Aggregate(ctx, pipeline, opts)
 	if err != nil {
-		logger.Error("GetIntervals function error",
+		logger.LoggerInstance.Error("GetIntervals function error",
 			zap.Error(err),
 			zap.String("context", "Fetching intervals"))
 		return err
@@ -52,7 +51,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 
 	if err := cursor.Err(); err != nil {
 		log.Printf("Cursor error: %v", err)
-		logger.Error("GetIntervals function error",
+		logger.LoggerInstance.Error("GetIntervals function error",
 			zap.Error(err),
 			zap.String("context", "Open cursor"))
 		return err
@@ -61,14 +60,14 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 	intervalBatch := make([]model.Interval, 0, batchSize)
 	for cursor.Next(ctx) {
 		if err := cursor.Err(); err != nil {
-			logger.Error("GetIntervals function error",
+			logger.LoggerInstance.Error("GetIntervals function error",
 				zap.Error(err),
 				zap.String("context", "Cursor error"))
 			return err
 		}
 		var interval model.Interval
 		if err := cursor.Decode(&interval); err != nil {
-			logger.Error("GetIntervals function error",
+			logger.LoggerInstance.Error("GetIntervals function error",
 				zap.Error(err),
 				zap.String("context", "Decode error"))
 		}
@@ -89,7 +88,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 	wg.Wait()
 
 	if err := cursor.Err(); err != nil {
-		logger.Error("GetIntervals function error",
+		logger.LoggerInstance.Error("GetIntervals function error",
 			zap.Error(err),
 			zap.String("context", "Closing cursor error"))
 		return err
@@ -102,7 +101,6 @@ func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 	ctx context.Context,
 	intervalsUUID []string,
 ) error {
-	logger := logger.GetLogger()
 	deleteChannel := make(chan []mongo.WriteModel, 5)
 	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
 
@@ -122,7 +120,7 @@ func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 	filter := bson.M{"uuid": bson.M{"$in": intervalsUUID}}
 	_, err := repo.collection.DeleteMany(ctx, filter)
 	if err != nil {
-		logger.Error("Delete interval error",
+		logger.LoggerInstance.Error("Delete interval error",
 			zap.Error(err),
 			zap.String("context", "DeleteMany error"))
 	}

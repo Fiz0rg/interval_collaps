@@ -12,11 +12,10 @@ import (
 )
 
 func loadDataToDatabase[T any](context context.Context, itemList []T, collection *mongo.Collection, batchSize int) {
-	logger := logger.GetLogger()
 	for batch := range slices.Chunk(itemList, batchSize) {
 		_, err := collection.InsertMany(context, convertToInterfaceSlice(batch))
 		if err != nil {
-			logger.Error("GetIntervals function error",
+			logger.LoggerInstance.Error("GetIntervals function error",
 				zap.Error(err),
 				zap.String("context", "insert in collection"),
 				zap.String("Collection", fmt.Sprintf("%v", collection.Name())),

@@ -23,7 +23,6 @@ type config struct {
 }
 
 func LoadTestConfig() (*config, error) {
-	logger := logger.GetLogger()
 	rootDir := utils.GetRootDir()
 	if rootDir == "" {
 		rootDir = "."
@@ -31,7 +30,7 @@ func LoadTestConfig() (*config, error) {
 
 	envPath := filepath.Join(rootDir, "config", ".env")
 	if err := godotenv.Load(envPath); err != nil {
-		logger.Panic("Getting ENV error",
+		logger.LoggerInstance.Panic("Getting ENV error",
 			zap.Error(err),
 		)
 	}
@@ -69,11 +68,10 @@ func allNotEmpty(values ...string) bool {
 }
 
 func TestInitResource() (*db.Resource, error) {
-	logger := logger.GetLogger()
 	config, err_conf := LoadTestConfig()
 	if err_conf != nil {
 		log.Printf("Something wrong with config, %v", err_conf)
-		logger.Error("Config error",
+		logger.LoggerInstance.Error("Config error",
 			zap.String("context", "TestInitResource"),
 		)
 	}
@@ -97,7 +95,7 @@ func TestInitResource() (*db.Resource, error) {
 
 	if err != nil {
 		log.Fatalf("Failed to connect to MongoDB: %v", err)
-		logger.Error("Failed to connect to MongoDB",
+		logger.LoggerInstance.Error("Failed to connect to MongoDB",
 			zap.Error(err),
 		)
 		return nil, err
@@ -105,7 +103,7 @@ func TestInitResource() (*db.Resource, error) {
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
-		logger.Error("Failed to ping to MongoDB",
+		logger.LoggerInstance.Error("Failed to ping to MongoDB",
 			zap.Error(err),
 		)
 	}

@@ -48,9 +48,8 @@ func CreateManyTimeAll(
 	categoryList *[]model.Category,
 	chn chan InsertJob,
 ) []model.TimeAll {
-	logger := logger.GetLogger()
 	if len(*userList) == 0 {
-		logger.Panic("User list len == 0 error",
+		logger.LoggerInstance.Panic("User list len == 0 error",
 			zap.String("context", "fixture CreateManyTimeAll"),
 		)
 	}

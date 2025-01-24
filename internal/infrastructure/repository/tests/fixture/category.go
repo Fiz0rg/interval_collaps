@@ -20,9 +20,8 @@ func CreateOneCategory(
 	user *model.User,
 	category *model.Category,
 ) model.Category {
-	logger := logger.GetLogger()
 	if user == nil {
-		logger.Error("User not provided")
+		logger.LoggerInstance.Error("User not provided")
 	}
 
 	if category == nil {
@@ -35,7 +34,7 @@ func CreateOneCategory(
 	c := resource.DB.Collection("Category")
 	stmt, err := c.InsertOne(ctx, category)
 	if err != nil {
-		logger.Error("Insert Category error",
+		logger.LoggerInstance.Error("Insert Category error",
 			zap.Error(err),
 		)
 	}
@@ -46,7 +45,7 @@ func CreateOneCategory(
 	var res model.Category
 	err = created_obj.Decode(&res)
 	if err != nil {
-		logger.Error("Decode error",
+		logger.LoggerInstance.Error("Decode error",
 			zap.Error(err),
 		)
 	}
@@ -98,14 +97,13 @@ func CreateArrangeCategoryList(context context.Context, db *db.Resource, userLis
 }
 
 func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Category {
-	logger := logger.GetLogger()
 	collection := db.DB.Collection("Category")
 	filename := "timeappdb.Category500_20_280_v2.json"
 
 	fp := getFilePath(filename)
 	file, err := os.Open(fp)
 	if err != nil {
-		logger.Error("Open file error",
+		logger.LoggerInstance.Error("Open file error",
 			zap.Error(err),
 			zap.String("filename", fmt.Sprintf("%v", filename)),
 		)
@@ -115,7 +113,7 @@ func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertCh
 	decoder := json.NewDecoder(file)
 	_, err = decoder.Token()
 	if err != nil {
-		logger.Error("Decode token '[' error",
+		logger.LoggerInstance.Error("Decode token '[' error",
 			zap.Error(err),
 		)
 	}
@@ -128,7 +126,7 @@ func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertCh
 		var item model.Category
 		err = decoder.Decode(&item)
 		if err != nil {
-			logger.Error("Decode item error",
+			logger.LoggerInstance.Error("Decode item error",
 				zap.Error(err),
 			)
 		}

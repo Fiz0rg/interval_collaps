@@ -10,10 +10,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	logger := logger.GetLogger()
 	err := test_config.InitTestDB()
 	if err != nil {
-		logger.Error("Database connect error",
+		logger.LoggerInstance.Error("Database connect error",
 			zap.Error(err),
 		)
 	}
