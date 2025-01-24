@@ -3,11 +3,13 @@ package repository
 import (
 	"context"
 	"sync"
+	"time_app/infra/logger"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.uber.org/zap"
 )
 
 type TimeDayRepositoryImpl struct {
@@ -31,15 +33,17 @@ func (repo *TimeDayRepositoryImpl) UpdateTimeDayCollection(
 	ctx context.Context,
 	updateItems map[string]model.TimeDay,
 ) {
-	var wg sync.WaitGroup
-	batchSize := 6_000
-	updatesChanes := make(chan []mongo.WriteModel, 1)
-	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
+	var wgUpdate sync.WaitGroup
+	var wgError sync.WaitGroup
 
-	wg.Add(1)
+	batchSize := 6_000
+	updateChanel := make(chan []mongo.WriteModel, 1)
+	errorChanel := make(chan error, 2)
+
+	wgUpdate.Add(1)
 	go func() {
-		defer wg.Done()
-		for updateBatch := range updatesChanes {
+		defer wgUpdate.Done()
+		for updateBatch := range updateChanel {
 			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
 		}
 	}()
@@ -58,15 +62,29 @@ func (repo *TimeDayRepositoryImpl) UpdateTimeDayCollection(
 		updateTimeDay = append(updateTimeDay, updateRequest)
 
 		if len(updateTimeDay) == batchSize {
-			updatesChanes <- updateTimeDay
+			updateChanel <- updateTimeDay
 			updateTimeDay = updateTimeDay[:0]
 		}
 	}
+
+	wgError.Add(1)
+	go func() {
+		defer wgError.Done()
+		for errorItem := range errorChanel {
+			logger.LoggerInstance.Error("Update TimeDay collection",
+				zap.Error(errorItem),
+			)
+		}
+	}()
+
 	updateItems = nil
 	if len(updateTimeDay) > 0 {
-		updatesChanes <- updateTimeDay
+		updateChanel <- updateTimeDay
 	}
-	close(updatesChanes)
+
+	close(updateChanel)
+	wgUpdate.Wait()
+
 	close(errorChanel)
-	wg.Wait()
+	wgError.Wait()
 }

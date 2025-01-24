@@ -3,11 +3,13 @@ package repository
 import (
 	"context"
 	"sync"
+	"time_app/infra/logger"
 	"time_app/internal/dto"
 	"time_app/internal/infrastructure/db"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.uber.org/zap"
 )
 
 type TimeAllRepositoryImpl struct {
@@ -31,16 +33,28 @@ func (repo *TimeAllRepositoryImpl) UpdateTimeAllCollection(
 	ctx context.Context,
 	updateItems map[string]dto.UserCategoryDTO,
 ) {
-	var wg sync.WaitGroup
-	batchSize := 10_000
-	updatesChannel := make(chan []mongo.WriteModel, 1)
-	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
+	var wgUpdate sync.WaitGroup
+	var wgError sync.WaitGroup
 
-	wg.Add(1)
+	batchSize := 10_000
+	updateChannel := make(chan []mongo.WriteModel, 1)
+	errorChanel := make(chan error, 2)
+
+	wgUpdate.Add(1)
 	go func() {
-		defer wg.Done()
-		for updateBatch := range updatesChannel {
+		defer wgUpdate.Done()
+		for updateBatch := range updateChannel {
 			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
+		}
+	}()
+
+	wgError.Add(1)
+	go func() {
+		defer wgError.Done()
+		for errorItem := range errorChanel {
+			logger.LoggerInstance.Error("Update TimeAll collection",
+				zap.Error(errorItem),
+			)
 		}
 	}()
 
@@ -58,14 +72,19 @@ func (repo *TimeAllRepositoryImpl) UpdateTimeAllCollection(
 		updateTimeAll = append(updateTimeAll, updateRequest)
 
 		if len(updateTimeAll) == batchSize {
-			updatesChannel <- updateTimeAll
+			updateChannel <- updateTimeAll
 			updateTimeAll = updateTimeAll[:0]
 		}
 	}
 	updateItems = nil
 
 	if len(updateTimeAll) > 0 {
-		updatesChannel <- updateTimeAll
+		updateChannel <- updateTimeAll
 	}
-	defer close(updatesChannel)
+
+	close(updateChannel)
+	wgUpdate.Wait()
+
+	close(errorChanel)
+	wgError.Wait()
 }

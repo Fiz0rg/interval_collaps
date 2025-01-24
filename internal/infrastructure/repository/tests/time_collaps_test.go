@@ -20,7 +20,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 )
 
-// go test -run ^TestTimeCollapsing$ ./internal/infra/repository/tests -v
+// go test -run ^TestTimeCollapsing$ ./internal/infrastructure/repository/tests -v
 func TestTimeCollapsing(t *testing.T) {
 	context, cancel := utils.InitContext(100 * time.Second)
 	defer cancel()

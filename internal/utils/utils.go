@@ -2,10 +2,11 @@ package utils
 
 import (
 	"context"
-	"log"
 	"path/filepath"
-	"runtime"
 	"time"
+	"time_app/infra/logger"
+
+	"go.uber.org/zap"
 )
 
 func InitContext(timeout time.Duration) (context.Context, context.CancelFunc) {
@@ -17,16 +18,13 @@ func IntPtr(i int64) *int64 {
 	return &i
 }
 
-func GetRootDir() string {
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		log.Fatalf("(MAKE IT IN LOGGER) Failed to get caller information")
-	}
-	// Переходим на уровень выше относительно файла
+func GetRootDir(filename string) string {
 	rootDir := filepath.Join(filepath.Dir(filename), "../")
 	absPath, err := filepath.Abs(rootDir)
 	if err != nil {
-		log.Fatalf("(MAKE IT IN LOGGER) Failed to get absolute path: %v", err)
+		logger.LoggerInstance.Error("Failed to get absolute path",
+			zap.Error(err),
+		)
 	}
 	return absPath
 }

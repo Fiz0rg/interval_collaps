@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 	"time_app/infra/logger"
 	"time_app/internal/infrastructure/db"
@@ -23,11 +24,16 @@ type config struct {
 }
 
 func LoadTestConfig() (*config, error) {
-	rootDir := utils.GetRootDir()
+
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		logger.LoggerInstance.Error("Failed to get caller information", zap.String("Function", "LoadTestConfig"))
+	}
+
+	rootDir := utils.GetRootDir(filename)
 	if rootDir == "" {
 		rootDir = "."
 	}
-
 	envPath := filepath.Join(rootDir, "config", ".env")
 	if err := godotenv.Load(envPath); err != nil {
 		logger.LoggerInstance.Panic("Getting ENV error",

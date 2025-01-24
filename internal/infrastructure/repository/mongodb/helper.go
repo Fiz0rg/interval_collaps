@@ -24,17 +24,17 @@ func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, u
 	}
 }
 
-func deletePerfomBulkWrite(ctx context.Context, collection *mongo.Collection, deletions []mongo.WriteModel, errorDeleteChannel chan error) {
-	if len(deletions) > 0 {
-		t := time.Now()
-		bulkOpt := options.BulkWrite().SetOrdered(false)
-		_, err := collection.BulkWrite(ctx, deletions, bulkOpt)
+// func deletePerfomBulkWrite(ctx context.Context, collection *mongo.Collection, deletions []mongo.WriteModel, errorDeleteChannel chan error) {
+// 	if len(deletions) > 0 {
+// 		t := time.Now()
+// 		bulkOpt := options.BulkWrite().SetOrdered(false)
+// 		_, err := collection.BulkWrite(ctx, deletions, bulkOpt)
 
-		c := collection.Name()
-		if err != nil {
-			errorDeleteChannel <- fmt.Errorf("BulkWrite delete %v collection error: %v", c, err)
-		} else {
-			log.Printf("COLLECTION %v DELETED time = %v", collection.Name(), time.Since(t))
-		}
-	}
-}
+// 		c := collection.Name()
+// 		if err != nil {
+// 			errorDeleteChannel <- fmt.Errorf("BulkWrite delete %v collection error: %v", c, err)
+// 		} else {
+// 			log.Printf("COLLECTION %v DELETED time = %v", collection.Name(), time.Since(t))
+// 		}
+// 	}
+// }

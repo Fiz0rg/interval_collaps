@@ -33,7 +33,6 @@ func NewIntervalRepository(db *db.Resource) IntervalRepository {
 }
 
 func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalChan chan []model.Interval) error {
-
 	pipeline := FormPipeline()
 	batchSize := 100_000
 
@@ -101,18 +100,6 @@ func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 	ctx context.Context,
 	intervalsUUID []string,
 ) error {
-	deleteChannel := make(chan []mongo.WriteModel, 5)
-	errorChanel := make(chan error, 1) // Отсутствует логгер - сделать логер и каналы ошибок
-
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for deleteBatch := range deleteChannel {
-			deletePerfomBulkWrite(ctx, repo.collection, deleteBatch, errorChanel)
-		}
-	}()
-
 	if len(intervalsUUID) == 0 {
 		return nil
 	}
@@ -124,9 +111,6 @@ func (repo *IntervalRepositoryImpl) DeleteUnnecessaryIntervals(
 			zap.Error(err),
 			zap.String("context", "DeleteMany error"))
 	}
-
-	close(deleteChannel)
-	wg.Wait()
 	return nil
 }
 
