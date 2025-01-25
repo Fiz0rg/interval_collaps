@@ -66,7 +66,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 		)
 	}
 
-	batchSize := 50_000
+	batchSize := 100_000
 	insertItems := make([]interface{}, 0, batchSize)
 
 	resultSize := 2_800_000

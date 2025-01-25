@@ -38,3 +38,7 @@ and save it
     You have to wait unless 1 min before cron will work
     Or you can setup our own timedata
 )
+
+
+Run all tests 
+go test ./...

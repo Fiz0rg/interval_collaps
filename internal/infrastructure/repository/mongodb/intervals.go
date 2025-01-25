@@ -50,9 +50,9 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 
 	if err := cursor.Err(); err != nil {
 		log.Printf("Cursor error: %v", err)
-		logger.LoggerInstance.Error("GetIntervals function error",
+		logger.LoggerInstance.Error("GetIntervals function cursor error",
 			zap.Error(err),
-			zap.String("context", "Open cursor"))
+		)
 		return err
 	}
 
@@ -83,7 +83,6 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 		intervalChan <- intervalBatch
 	}
 
-	close(intervalChan)
 	wg.Wait()
 
 	if err := cursor.Err(); err != nil {

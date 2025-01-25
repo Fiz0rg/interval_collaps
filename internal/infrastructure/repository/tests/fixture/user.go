@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
@@ -34,6 +35,7 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	filename := "timeappdb.User500_20_280_v2.json"
 
 	fp := getFilePath(filename)
+	log.Printf("FILEPATH %v", fp)
 	file, err := os.Open(fp)
 	if err != nil {
 		logger.LoggerInstance.Error("Open file error",

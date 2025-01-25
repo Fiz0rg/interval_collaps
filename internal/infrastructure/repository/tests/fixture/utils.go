@@ -38,15 +38,15 @@ type InsertJob struct {
 	Collection *mongo.Collection
 }
 
-func Worker(ctx context.Context, jobs <-chan InsertJob) {
-	for job := range jobs {
-		_, err := job.Collection.InsertMany(ctx, job.Items)
-		if err != nil {
-			log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.Collection.Name())
-		} else {
-			log.Printf("TEST interted in collection %v len = %v", job.Collection.Name(), len(job.Items))
-		}
+func Worker(ctx context.Context, job InsertJob) {
+
+	_, err := job.Collection.InsertMany(ctx, job.Items)
+	if err != nil {
+		log.Printf("ошибка, %v, при вставке в коллекцию, %v", err, job.Collection.Name())
+	} else {
+		log.Printf("TEST interted in collection %v len = %v", job.Collection.Name(), len(job.Items))
 	}
+
 }
 
 func createIndex(collection *mongo.Collection, keys ...string) {

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time_app/infra/logger"
 	"time_app/internal/dto"
@@ -40,13 +41,17 @@ func (repo *TimeAllRepositoryImpl) UpdateTimeAllCollection(
 	updateChannel := make(chan []mongo.WriteModel, 1)
 	errorChanel := make(chan error, 2)
 
-	wgUpdate.Add(1)
-	go func() {
-		defer wgUpdate.Done()
-		for updateBatch := range updateChannel {
-			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
-		}
-	}()
+	workers := runtime.NumCPU()
+
+	for i := 0; i < workers; i++ {
+		wgUpdate.Add(1)
+		go func() {
+			defer wgUpdate.Done()
+			for updateBatch := range updateChannel {
+				updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
+			}
+		}()
+	}
 
 	wgError.Add(1)
 	go func() {

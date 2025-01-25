@@ -2,25 +2,23 @@ package fixture
 
 import (
 	"context"
-	// "go.mongodb.org/mongo-driver/bson"
-	// "log"
-	"math/rand"
-	"time_app/infra/logger"
+	"fmt"
+
+	// "math/rand"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
-
-	"go.uber.org/zap"
+	mongo_repo "time_app/internal/infrastructure/repository/mongodb"
 )
 
-func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
-	t := model.TimeAll{
-		UUID:         GenUUID(),
-		UserUUID:     user.UUID,
-		CategoryUUID: category.UUID,
-		TimeTotal:    int64(rand.Intn(1000)),
-	}
-	return &t
-}
+// func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
+// 	t := model.TimeAll{
+// 		UUID:         GenUUID(),
+// 		UserUUID:     user.UUID,
+// 		CategoryUUID: category.UUID,
+// 		TimeTotal:    int64(rand.Intn(1000)),
+// 	}
+// 	return &t
+// }
 
 func CreateArrangeTimeAllList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeAll {
 	timeAllList := make([]model.TimeAll, 0, len(categoryList))
@@ -44,37 +42,58 @@ func CreateArrangeTimeAllList(context context.Context, db *db.Resource, category
 func CreateManyTimeAll(
 	resource *db.Resource,
 	ctx context.Context,
-	userList *[]model.User,
-	categoryList *[]model.Category,
+	intervalList []model.Interval,
 	chn chan InsertJob,
 ) []model.TimeAll {
-	if len(*userList) == 0 {
-		logger.LoggerInstance.Panic("User list len == 0 error",
-			zap.String("context", "fixture CreateManyTimeAll"),
-		)
-	}
+
+	copyIntervals := make([]model.Interval, len(intervalList))
+	copy(copyIntervals, intervalList)
+	copyIntervals = mongo_repo.FilterIntervalsEqualPipeline(copyIntervals)
 
 	batchSize := 100_000
+
 	itemList := make([]interface{}, 0, batchSize)
-	res := make([]model.TimeAll, 0, (len(*userList) * len(*categoryList)))
+	timeAllMap := make(map[string]model.TimeAll)
+
+	res := make([]model.TimeAll, 0, (len(copyIntervals)))
 	collection := resource.DB.Collection("TimeAll")
 
 	indexItems := []string{"user_uuid", "category_uuid"}
 	createIndex(collection, indexItems...)
-	for _, user := range *userList {
-		for _, category := range *categoryList {
-			obj := defaultTimeAll(&user, &category)
-			itemList = append(itemList, *obj)
-			res = append(res, *obj)
-
-			if len(itemList) == batchSize {
-				chn <- InsertJob{itemList, collection}
-				itemList = itemList[:0]
+	for _, interval := range copyIntervals {
+		key := fmt.Sprintf("%v:%v", interval.UserUUID, interval.CategoryUUID)
+		if item, exist := timeAllMap[key]; exist {
+			item.TimeTotal += *interval.EndAt - interval.StartedAt
+			timeAllMap[key] = item
+		} else {
+			newObj := model.TimeAll{
+				UUID:         "",
+				UserUUID:     interval.UserUUID,
+				CategoryUUID: interval.CategoryUUID,
+				TimeTotal:    *interval.EndAt - interval.StartedAt,
 			}
+			timeAllMap[key] = newObj
 		}
+
+		if len(timeAllMap) == batchSize {
+			for key, value := range timeAllMap {
+				itemList = append(itemList, value)
+				delete(timeAllMap, key)
+			}
+
+			chn <- InsertJob{Collection: collection, Items: itemList}
+			itemList = itemList[:0]
+		}
+
 	}
+
 	if len(itemList) != 0 {
-		chn <- InsertJob{itemList, collection}
+		for key, value := range timeAllMap {
+			itemList = append(itemList, value)
+			delete(timeAllMap, key)
+		}
+
+		chn <- InsertJob{Collection: collection, Items: itemList}
 	}
 	itemList = nil
 	return res

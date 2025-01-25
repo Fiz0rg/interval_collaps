@@ -39,7 +39,6 @@ func CreateManyTimeDay(
 	copyIntervals := make([]model.Interval, len(intervals))
 	copy(copyIntervals, intervals)
 	copyIntervals = mongo_repo.FilterIntervalsEqualPipeline(copyIntervals)
-	copyIntervals = model.SplitIntervals(copyIntervals)
 
 	batchSize := 100_000
 	timeDayMap := make(map[string]model.TimeDay, batchSize)

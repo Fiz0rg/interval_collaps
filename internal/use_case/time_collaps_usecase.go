@@ -37,52 +37,70 @@ func NewTimeCollapsUseCase(
 }
 
 func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
-	intervalChan := make(chan []model.Interval, 1)
-	timeDayMapForUpdateCollection := make(chan map[string]model.TimeDay, 1)
-	timeAllMapForUpdateCollection := make(chan map[string]dto.UserCategoryDTO, 1)
-	uc.intervalRepo.GetIntervals(ctx, intervalChan)
-	var wg sync.WaitGroup
+	intervalChan := make(chan []model.Interval, 14)
+	timeDayMapForUpdateCollection := make(chan map[string]model.TimeDay, 14)
+	timeAllMapForUpdateCollection := make(chan map[string]dto.UserCategoryDTO, 14)
 
-	for intervalBatch := range intervalChan {
-		wg.Add(3)
+	var mainWg sync.WaitGroup
+	var workerWg sync.WaitGroup
 
-		go func(batch []model.Interval) {
-			defer wg.Done()
-			intervalsUUID := func() []string {
-				res := make([]string, len(batch))
-				for _, i := range batch {
-					res = append(res, i.UUID)
+	mainWg.Add(1)
+	go func() {
+		defer mainWg.Done()
+		uc.intervalRepo.GetIntervals(ctx, intervalChan)
+		close(intervalChan)
+	}()
+
+	mainWg.Add(1)
+	go func() {
+		defer mainWg.Done()
+		for intervalBatch := range intervalChan {
+			workerWg.Add(3)
+			go func(batch []model.Interval) {
+				defer workerWg.Done()
+				intervalsUUID := func() []string {
+					res := make([]string, len(batch))
+					for _, i := range batch {
+						res = append(res, i.UUID)
+					}
+					return res
 				}
-				return res
-			}
-			uc.intervalRepo.DeleteUnnecessaryIntervals(ctx, intervalsUUID())
-		}(intervalBatch)
+				uc.intervalRepo.DeleteUnnecessaryIntervals(ctx, intervalsUUID())
+			}(intervalBatch)
 
-		go func(batch []model.Interval) {
-			defer wg.Done()
-			summedIntervals := calcualtedIntervalsForTimeDay(batch)
-			timeDayMapForUpdateCollection <- summedIntervals
-		}(intervalBatch)
+			go func(batch []model.Interval) {
+				defer workerWg.Done()
+				timeDayMapForUpdateCollection <- calcualteIntervalsForTimeDay(batch)
+			}(intervalBatch)
 
-		go func(batch []model.Interval) {
-			defer wg.Done()
-			summedIntervals := calcualtedIntervalsForTimeAll(batch)
-			timeAllMapForUpdateCollection <- summedIntervals
-		}(intervalBatch)
-		wg.Wait()
-	}
-	for timeDayBatch := range timeDayMapForUpdateCollection {
-		uc.timeDayRepo.UpdateTimeDayCollection(ctx, timeDayBatch)
+			go func(batch []model.Interval) {
+				defer workerWg.Done()
+				timeAllMapForUpdateCollection <- calcualteIntervalsForTimeAll(batch)
+			}(intervalBatch)
+		}
+		workerWg.Wait()
 		close(timeDayMapForUpdateCollection)
-	}
-	for timeAllBatch := range timeAllMapForUpdateCollection {
-		uc.timeAllRepo.UpdateTimeAllCollection(ctx, timeAllBatch)
 		close(timeAllMapForUpdateCollection)
-	}
-	return nil // DONT FORGET TO FIX (MAKE IT IN LOGGER)
+	}()
+
+	mainWg.Add(1)
+	go func() {
+		defer mainWg.Done()
+
+		for timeDayBatch := range timeDayMapForUpdateCollection {
+			uc.timeDayRepo.UpdateTimeDayCollection(ctx, timeDayBatch)
+		}
+
+		for timeAllBatch := range timeAllMapForUpdateCollection {
+			uc.timeAllRepo.UpdateTimeAllCollection(ctx, timeAllBatch)
+		}
+	}()
+
+	mainWg.Wait()
+	return nil
 }
 
-func calcualtedIntervalsForTimeAll(intervals []model.Interval) map[string]dto.UserCategoryDTO {
+func calcualteIntervalsForTimeAll(intervals []model.Interval) map[string]dto.UserCategoryDTO {
 	userCategoryMap := make(map[string]dto.UserCategoryDTO)
 
 	for _, i := range intervals {
@@ -103,7 +121,7 @@ func calcualtedIntervalsForTimeAll(intervals []model.Interval) map[string]dto.Us
 	return userCategoryMap
 }
 
-func calcualtedIntervalsForTimeDay(intervals []model.Interval) map[string]model.TimeDay {
+func calcualteIntervalsForTimeDay(intervals []model.Interval) map[string]model.TimeDay {
 	truncateToDay := func(ts int64) int64 {
 		return ts - ts%(24*60*60)
 	}

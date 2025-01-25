@@ -1,0 +1,63 @@
+package mongo_repo_test
+
+import (
+	"log"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+	repository "time_app/internal/infrastructure/repository/mongodb"
+	"time_app/internal/infrastructure/repository/tests/fixture"
+	usecase "time_app/internal/use_case"
+	"time_app/internal/utils"
+	test_config "time_app/test"
+
+	"github.com/stretchr/testify/require"
+)
+
+func BenchmarkTimeCollaps(b *testing.B) {
+	context, cancel := utils.InitContext(100 * time.Second)
+	defer cancel()
+
+	db := test_config.TestDB
+	require.NotNil(b, db, "Database connection should not be nil")
+
+	defer b.Cleanup(func() {
+		time.Sleep(10 * time.Microsecond)
+		test_config.CleanupTestData(db)
+	})
+
+	insertChan := make(chan fixture.InsertJob, 5)
+	var wg sync.WaitGroup
+
+	workers := runtime.NumCPU()
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range insertChan {
+				fixture.Worker(context, job)
+			}
+		}()
+	}
+
+	fixture.CreateUsersFromJsonFile(db, context, insertChan)
+	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
+
+	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
+
+	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)
+	fixture.CreateManyTimeAll(db, context, intervalList, insertChan)
+
+	close(insertChan)
+	wg.Wait()
+
+	intervalRepo := repository.NewIntervalRepository(db)
+	timeDayRepo := repository.NewTimeDayRepository(db)
+	timeAllRepo := repository.NewTimeAllRepository(db)
+	log.Print("START WORK REPO")
+	repo_start := time.Now()
+	uc := usecase.NewTimeCollapsUseCase(db, intervalRepo, timeAllRepo, timeDayRepo)
+	uc.TimeCollapsing(context)
+	log.Printf("Repo work time %v", time.Since(repo_start))
+}

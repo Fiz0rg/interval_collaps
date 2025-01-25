@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
@@ -36,17 +37,21 @@ func (repo *TimeDayRepositoryImpl) UpdateTimeDayCollection(
 	var wgUpdate sync.WaitGroup
 	var wgError sync.WaitGroup
 
-	batchSize := 6_000
+	batchSize := 2000
 	updateChanel := make(chan []mongo.WriteModel, 1)
 	errorChanel := make(chan error, 2)
 
-	wgUpdate.Add(1)
-	go func() {
-		defer wgUpdate.Done()
-		for updateBatch := range updateChanel {
-			updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
-		}
-	}()
+	workers := runtime.NumCPU()
+
+	for i := 0; i < workers; i++ {
+		wgUpdate.Add(1)
+		go func() {
+			defer wgUpdate.Done()
+			for updateBatch := range updateChanel {
+				updatePerformBulkWrite(ctx, repo.collection, updateBatch, errorChanel)
+			}
+		}()
+	}
 
 	updateTimeDay := make([]mongo.WriteModel, 0, batchSize)
 	for _, item := range updateItems {
@@ -83,8 +88,7 @@ func (repo *TimeDayRepositoryImpl) UpdateTimeDayCollection(
 	}
 
 	close(updateChanel)
-	wgUpdate.Wait()
-
 	close(errorChanel)
+	wgUpdate.Wait()
 	wgError.Wait()
 }

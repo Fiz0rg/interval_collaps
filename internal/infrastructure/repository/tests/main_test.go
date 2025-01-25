@@ -1,4 +1,4 @@
-package test
+package mongo_repo_test
 
 import (
 	"os"
