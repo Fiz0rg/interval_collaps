@@ -2,10 +2,13 @@ package mongo_repo_test
 
 import (
 	"log"
+	"os"
 	"runtime"
+	"runtime/debug"
 	"sync"
 	"testing"
 	"time"
+	"time_app/infra/profiling"
 	repository "time_app/internal/infrastructure/repository/mongodb"
 	"time_app/internal/infrastructure/repository/tests/fixture"
 	usecase "time_app/internal/use_case"
@@ -15,7 +18,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -run=^$ ./internal/infrastructure/repository/tests
 func BenchmarkTimeCollaps(b *testing.B) {
+	profiling.WriteHeapProfile()
+	profiling.StartCPUProfile()
+
+	debug.SetTraceback("all")
+	os.Setenv("GODEBUG", "gctrace=1")
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(2 * 1024 * 1024 * 1024)
+
 	context, cancel := utils.InitContext(100 * time.Second)
 	defer cancel()
 
@@ -60,4 +72,6 @@ func BenchmarkTimeCollaps(b *testing.B) {
 	uc := usecase.NewTimeCollapsUseCase(db, intervalRepo, timeAllRepo, timeDayRepo)
 	uc.TimeCollapsing(context)
 	log.Printf("Repo work time %v", time.Since(repo_start))
+
+	profiling.StopCPUProfile()
 }

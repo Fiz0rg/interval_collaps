@@ -26,7 +26,7 @@ func WriteHeapProfile() {
 	log.Println("Heap profile written to heap.prof")
 }
 
-func startCPUProfile() {
+func StartCPUProfile() {
 	f, err := os.Create("cpu.prof")
 	if err != nil {
 		logger.LoggerInstance.Error("Create CPU profile error (startCPUProfile)",
@@ -40,7 +40,7 @@ func startCPUProfile() {
 	}
 	log.Println("Started CPU profiling")
 }
-func stopCPUProfile() {
+func StopCPUProfile() {
 	pprof.StopCPUProfile()
 	log.Println("Stopped CPU profiling")
 }
