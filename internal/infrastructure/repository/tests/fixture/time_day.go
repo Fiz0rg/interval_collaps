@@ -3,6 +3,7 @@ package fixture
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
@@ -65,6 +66,7 @@ func CreateManyTimeDay(
 	}
 
 	insertList := make([]interface{}, 0, batchSize)
+	log.Printf("LEN TIMEDAYMAP BEFORE %v", len(timeDayMap))
 	res := make([]model.TimeDay, 0, len(timeDayMap))
 
 	collection := resource.DB.Collection("TimeDay")
@@ -85,5 +87,6 @@ func CreateManyTimeDay(
 		chn <- InsertJob{insertList, collection}
 	}
 	insertList = nil
+	log.Printf("LEN TIMEDAYMAP AFTER %v", len(res))
 	return res
 }
