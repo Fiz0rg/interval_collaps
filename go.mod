@@ -9,9 +9,16 @@ require (
 
 require github.com/google/uuid v1.6.0
 
-require github.com/brianvoe/gofakeit v3.18.0+incompatible
+require (
+	github.com/brianvoe/gofakeit v3.18.0+incompatible
+	github.com/json-iterator/go v1.1.12
+)
 
-require go.uber.org/multierr v1.10.0 // indirect
+require (
+	github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421 // indirect
+	github.com/modern-go/reflect2 v1.0.2 // indirect
+	go.uber.org/multierr v1.10.0 // indirect
+)
 
 require (
 	github.com/KyleBanks/depth v1.2.1 // indirect
@@ -23,7 +30,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/josharian/intern v1.0.0 // indirect
 	github.com/klauspost/compress v1.13.6 // indirect
-	github.com/mailru/easyjson v0.7.7 // indirect
+	github.com/mailru/easyjson v0.9.0
 	github.com/montanaflynn/stats v0.7.1 // indirect
 	github.com/xdg-go/pbkdf2 v1.0.0 // indirect
 	github.com/xdg-go/scram v1.1.2 // indirect

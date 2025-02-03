@@ -18,9 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -run=^$ ./internal/infrastructure/repository/tests
+// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/tests
 func BenchmarkTimeCollaps(b *testing.B) {
-	profiling.WriteHeapProfile()
 	profiling.StartCPUProfile()
 
 	debug.SetTraceback("all")
@@ -73,5 +72,6 @@ func BenchmarkTimeCollaps(b *testing.B) {
 	uc.TimeCollapsing(context)
 	log.Printf("Repo work time %v", time.Since(repo_start))
 
+	profiling.WriteHeapProfile()
 	profiling.StopCPUProfile()
 }

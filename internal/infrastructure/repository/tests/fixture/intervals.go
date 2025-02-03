@@ -2,14 +2,13 @@ package fixture
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	jsoniter "github.com/json-iterator/go"
+	"go.uber.org/zap"
 	"os"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
-
-	"go.uber.org/zap"
 )
 
 func CreateArrangeIntervalList(ctx context.Context, db *db.Resource, categoryList []model.Category) []model.Interval {
@@ -57,8 +56,11 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 		)
 	}
 	defer file.Close()
-	decoder := json.NewDecoder(file)
-	_, err = decoder.Token()
+	iter := jsoniter.Parse(jsoniter.ConfigFastest, file, 4096)
+	if iter.WhatIsNext() != jsoniter.ArrayValue {
+		logger.LoggerInstance.Error("Expected JSON array at start")
+		panic("ITER ERROR")
+	}
 
 	if err != nil {
 		logger.LoggerInstance.Error("Decode token user '[' error",
@@ -71,14 +73,15 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 
 	resultSize := 2_800_000
 	res := make([]model.Interval, 0, resultSize)
-	for decoder.More() {
+	for iter.ReadArray() {
 		var item model.Interval
-		err = decoder.Decode(&item)
-		if err != nil {
+		rawBytes := iter.SkipAndReturnBytes()
+		if err := jsoniter.Unmarshal(rawBytes, &item); err != nil {
 			logger.LoggerInstance.Error("Decode item error",
 				zap.Error(err),
-				zap.String("Filename", fmt.Sprintf("%v", filename)),
+				zap.String("Filename", filename),
 			)
+			continue
 		}
 
 		insertItems = append(insertItems, item)
@@ -92,11 +95,11 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	if len(insertItems) > 0 {
 		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
 	}
-
-	if _, err := decoder.Token(); err != nil {
-		logger.LoggerInstance.Error("Error reading final token ']' error",
-			zap.Error(err),
+	if iter.Error != nil {
+		logger.LoggerInstance.Error("Error reading final token ']'",
+			zap.Error(iter.Error),
 		)
 	}
+
 	return res
 }
