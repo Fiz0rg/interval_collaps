@@ -61,9 +61,9 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 1024*1024*2), 10*1024*1024)
+	scanner.Buffer(make([]byte, 1024*1024), 4*1024*1024)
 
-	currentObject := bytes.NewBuffer(make([]byte, 0, 1024*2))
+	currentObject := bytes.NewBuffer(make([]byte, 0, 1024))
 	inObject := false
 
 	batchSize := 100_000
@@ -87,7 +87,7 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 				if inObject {
 					currentObject.WriteByte(char)
 					var item T
-					err := json.Unmarshal([]byte(currentObject.Bytes()), &item)
+					err := json.Unmarshal(currentObject.Bytes(), &item)
 					if err != nil {
 						logger.LoggerInstance.Error("Unmarshal error", zap.Error(err))
 					}
@@ -111,7 +111,7 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 		}
 	}
 	if indx > 0 {
-		ch <- insertList
+		ch <- insertList[:indx]
 	}
 }
 
