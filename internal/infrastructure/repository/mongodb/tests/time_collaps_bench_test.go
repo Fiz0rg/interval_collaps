@@ -10,7 +10,7 @@ import (
 	"time"
 	"time_app/infra/profiling"
 	repository "time_app/internal/infrastructure/repository/mongodb"
-	"time_app/internal/infrastructure/repository/tests/fixture"
+	"time_app/internal/infrastructure/repository/mongodb/tests/fixture"
 	usecase "time_app/internal/use_case"
 	"time_app/internal/utils"
 	test_config "time_app/test"
@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/tests
+// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
 func BenchmarkTimeCollaps(b *testing.B) {
 	profiling.StartCPUProfile()
 
@@ -54,7 +54,6 @@ func BenchmarkTimeCollaps(b *testing.B) {
 
 	fixture.CreateUsersFromJsonFile(db, context, insertChan)
 	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
-
 	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
 
 	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)

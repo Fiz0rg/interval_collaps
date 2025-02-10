@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 	"time_app/infra/logger"
@@ -18,7 +19,8 @@ func IntPtr(i int64) *int64 {
 	return &i
 }
 
-func GetRootDir(filename string) string {
+// Get full path start from root dir
+func GetFullFilePath(filename string) string {
 	rootDir := filepath.Join(filepath.Dir(filename), "../")
 	absPath, err := filepath.Abs(rootDir)
 	if err != nil {
@@ -27,4 +29,19 @@ func GetRootDir(filename string) string {
 		)
 	}
 	return absPath
+}
+
+func GetRootDir() string {
+	currentDir, _ := os.Getwd()
+	for {
+		if _, err := os.Stat(filepath.Join(currentDir, "go.mod")); err == nil {
+			return currentDir
+		}
+		parentDir := filepath.Dir(currentDir)
+		if parentDir == currentDir {
+			break
+		}
+		currentDir = parentDir
+	}
+	return ""
 }
