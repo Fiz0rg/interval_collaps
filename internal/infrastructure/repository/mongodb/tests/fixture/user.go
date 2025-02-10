@@ -2,6 +2,7 @@ package fixture
 
 import (
 	"context"
+<<<<<<< HEAD
 	"encoding/json"
 	"fmt"
 	"log"
@@ -11,6 +12,12 @@ import (
 	"time_app/internal/infrastructure/db"
 
 	"go.uber.org/zap"
+=======
+	"sync"
+	fileworker "time_app/infra/file_worker"
+	"time_app/internal/domain/model"
+	"time_app/internal/infrastructure/db"
+>>>>>>> easyjson_test
 )
 
 func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int) []model.User {
@@ -34,50 +41,23 @@ func CreateUsersFromJsonFile(db *db.Resource, ctx context.Context, insertChannel
 	collection := db.DB.Collection("User")
 	filename := "timeappdb.User500_20_280_v2.json"
 
-	fp := getFilePath(filename)
-	log.Printf("FILEPATH %v", fp)
-	file, err := os.Open(fp)
-	if err != nil {
-		logger.LoggerInstance.Error("Open file error",
-			zap.Error(err),
-			zap.String("Filename", fmt.Sprintf("%v", filename)),
-		)
-	}
-	defer file.Close()
+	fw := fileworker.FileWorkerImpl[model.User]{}
+	filepath, _ := fw.GetFilePath(filename)
 
-	decoder := json.NewDecoder(file)
-	_, err = decoder.Token()
+	res := make([]model.User, 0, 1000)
+	readChan := make(chan []model.User, 5)
 
-	if err != nil {
-		logger.LoggerInstance.Panic("Token error '[' error",
-			zap.Error(err),
-		)
-	}
-
-	batchSize := 10_000
-	res := make([]model.User, 0, batchSize)
-	insertItems := make([]interface{}, 0, batchSize)
-
-	for decoder.More() {
-		var item model.User
-		err = decoder.Decode(&item)
-		if err != nil {
-			logger.LoggerInstance.Error("Decode item error",
-				zap.Error(err),
-			)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for batch := range readChan {
+			insertChannel <- InsertJob{Collection: collection, Items: toInterfaces(batch)}
 		}
+	}()
 
-		insertItems = append(insertItems, item)
-		res = append(res, item)
-
-		if len(insertItems) == batchSize {
-			insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-			insertItems = insertItems[:0]
-		}
-	}
-	if len(insertItems) > 0 {
-		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-	}
-	_, _ = decoder.Token()
+	fw.Read(readChan, filepath)
+	close(readChan)
+	wg.Wait()
 	return res
 }

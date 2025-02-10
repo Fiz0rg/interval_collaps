@@ -6,7 +6,7 @@ import (
 )
 
 type Interval struct {
-	EndAt        *int64 `bson:"end_at,omitempty" json:"end_at,omitempty"`
+	EndAt        *int64 `bson:"end_at" json:"end_at"`
 	UUID         string `bson:"uuid" json:"uuid"`
 	UserUUID     string `bson:"user_uuid" json:"user_uuid"`
 	CategoryUUID string `bson:"category_uuid" json:"category_uuid"`

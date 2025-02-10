@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"path/filepath"
-	"runtime"
 	"time"
 	"time_app/infra/logger"
 
@@ -64,18 +62,19 @@ func createIndex(collection *mongo.Collection, keys ...string) {
 	}
 }
 
-func getFilePath(filename string) string {
-	_, currentFilePath, _, _ := runtime.Caller(0)
-	execDir := filepath.Dir(currentFilePath)
-	filePath := filepath.Join(execDir, filename)
-
-	return filePath
-}
-
 func convertToInterfaceSlice[T any](items []T) []interface{} {
 	interfaceSlice := make([]interface{}, len(items))
 	for i, item := range items {
 		interfaceSlice[i] = item
 	}
 	return interfaceSlice
+}
+
+func toInterfaces[T any](items []T) []interface{} {
+	res := make([]interface{}, len(items))
+
+	for i, v := range items {
+		res[i] = v
+	}
+	return res
 }

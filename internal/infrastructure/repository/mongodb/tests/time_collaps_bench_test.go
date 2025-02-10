@@ -18,10 +18,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/tests
+// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
 func BenchmarkTimeCollaps(b *testing.B) {
 	profiling.StartCPUProfile()
-
 	debug.SetTraceback("all")
 	os.Setenv("GODEBUG", "gctrace=1")
 	debug.SetGCPercent(-1)
@@ -68,6 +67,7 @@ func BenchmarkTimeCollaps(b *testing.B) {
 	intervalRepo := repository.NewIntervalRepository(db)
 	timeDayRepo := repository.NewTimeDayRepository(db)
 	timeAllRepo := repository.NewTimeAllRepository(db)
+
 	log.Print("START WORK REPO")
 	repo_start := time.Now()
 	uc := usecase.NewTimeCollapsUseCase(db, intervalRepo, timeAllRepo, timeDayRepo)

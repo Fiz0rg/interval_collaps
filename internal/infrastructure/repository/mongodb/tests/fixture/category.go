@@ -2,10 +2,9 @@ package fixture
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"math/rand"
-	"os"
+	"sync"
+	fileworker "time_app/infra/file_worker"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
@@ -100,48 +99,25 @@ func CreateCategoriesFromJsonFile(db *db.Resource, ctx context.Context, insertCh
 	collection := db.DB.Collection("Category")
 	filename := "timeappdb.Category500_20_280_v2.json"
 
-	fp := getFilePath(filename)
-	file, err := os.Open(fp)
-	if err != nil {
-		logger.LoggerInstance.Error("Open file error",
-			zap.Error(err),
-			zap.String("filename", fmt.Sprintf("%v", filename)),
-		)
-	}
-	defer file.Close()
+	fw := fileworker.FileWorkerImpl[model.Category]{}
 
-	decoder := json.NewDecoder(file)
-	_, err = decoder.Token()
-	if err != nil {
-		logger.LoggerInstance.Error("Decode token '[' error",
-			zap.Error(err),
-		)
-	}
+	filepath, _ := fw.GetFilePath(filename)
 
-	batchSize := 10_000
-	res := make([]model.Category, 0, batchSize)
-	insertItems := make([]interface{}, 0, batchSize)
+	res := make([]model.Category, 0, 10_000)
 
-	for decoder.More() {
-		var item model.Category
-		err = decoder.Decode(&item)
-		if err != nil {
-			logger.LoggerInstance.Error("Decode item error",
-				zap.Error(err),
-			)
+	readChan := make(chan []model.Category, 5)
+	var wg sync.WaitGroup
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for batch := range readChan {
+			insertChannel <- InsertJob{Collection: collection, Items: toInterfaces(batch)}
 		}
+	}()
 
-		insertItems = append(insertItems, item)
-		res = append(res, item)
-
-		if len(insertItems) == batchSize {
-			insertChannel <- InsertJob{Collection: collection, Items: insertItems}
-			insertItems = insertItems[:0]
-		}
-	}
-	if len(insertItems) > 0 {
-		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-	}
-	_, _ = decoder.Token()
+	fw.Read(readChan, filepath)
+	close(readChan)
+	wg.Wait()
 	return res
 }

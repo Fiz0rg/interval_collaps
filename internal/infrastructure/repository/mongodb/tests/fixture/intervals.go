@@ -2,11 +2,16 @@ package fixture
 
 import (
 	"context"
+<<<<<<< HEAD
 	"fmt"
 	jsoniter "github.com/json-iterator/go"
 	"go.uber.org/zap"
 	"os"
 	"time_app/infra/logger"
+=======
+	"sync"
+	fileworker "time_app/infra/file_worker"
+>>>>>>> easyjson_test
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
 )
@@ -47,59 +52,23 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	collection := db.DB.Collection("Interval")
 	filename := "timeappdb.Interval500_20_280_v2.json"
 
-	fp := getFilePath(filename)
-	file, err := os.Open(fp)
-	if err != nil {
-		logger.LoggerInstance.Error("Opening file error",
-			zap.Error(err),
-			zap.String("Filename", fmt.Sprintf("%v", filename)),
-		)
-	}
-	defer file.Close()
-	iter := jsoniter.Parse(jsoniter.ConfigFastest, file, 4096)
-	if iter.WhatIsNext() != jsoniter.ArrayValue {
-		logger.LoggerInstance.Error("Expected JSON array at start")
-		panic("ITER ERROR")
-	}
+	fw := fileworker.FileWorkerImpl[model.Interval]{}
+	filepath, _ := fw.GetFilePath(filename)
 
-	if err != nil {
-		logger.LoggerInstance.Error("Decode token '[' error",
-			zap.Error(err),
-		)
-	}
+	readChan := make(chan []model.Interval, 5)
+	res := make([]model.Interval, 0, 700_000)
 
-	batchSize := 100_000
-	insertItems := make([]interface{}, 0, batchSize)
-
-	resultSize := 2_800_000
-	res := make([]model.Interval, 0, resultSize)
-	for iter.ReadArray() {
-		var item model.Interval
-		rawBytes := iter.SkipAndReturnBytes()
-		if err := jsoniter.Unmarshal(rawBytes, &item); err != nil {
-			logger.LoggerInstance.Error("Decode item error",
-				zap.Error(err),
-				zap.String("Filename", filename),
-			)
-			continue
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for batch := range readChan {
+			insertChannel <- InsertJob{Collection: collection, Items: toInterfaces(batch)}
 		}
+	}()
 
-		insertItems = append(insertItems, item)
-		res = append(res, item)
-
-		if len(insertItems) == batchSize {
-			insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-			insertItems = insertItems[:0]
-		}
-	}
-	if len(insertItems) > 0 {
-		insertChannel <- InsertJob{Items: insertItems, Collection: collection}
-	}
-	if iter.Error != nil {
-		logger.LoggerInstance.Error("Error reading final token ']'",
-			zap.Error(iter.Error),
-		)
-	}
-
+	fw.Read(readChan, filepath)
+	close(readChan)
+	wg.Wait()
 	return res
 }

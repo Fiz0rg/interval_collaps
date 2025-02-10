@@ -30,7 +30,7 @@ func LoadTestConfig() (*config, error) {
 		logger.LoggerInstance.Error("Failed to get caller information", zap.String("Function", "LoadTestConfig"))
 	}
 
-	rootDir := utils.GetRootDir(filename)
+	rootDir := utils.GetFullFilePath(filename)
 	if rootDir == "" {
 		rootDir = "."
 	}
