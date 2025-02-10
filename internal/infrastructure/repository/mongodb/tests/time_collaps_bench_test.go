@@ -52,9 +52,11 @@ func BenchmarkTimeCollaps(b *testing.B) {
 		}()
 	}
 
+	t := time.Now()
 	fixture.CreateUsersFromJsonFile(db, context, insertChan)
 	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
 	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
+	log.Printf("TIME RES %v", time.Since(t))
 
 	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)
 	fixture.CreateManyTimeAll(db, context, intervalList, insertChan)
