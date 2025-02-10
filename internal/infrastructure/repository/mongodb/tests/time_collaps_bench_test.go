@@ -21,7 +21,6 @@ import (
 // go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
 func BenchmarkTimeCollaps(b *testing.B) {
 	profiling.StartCPUProfile()
-
 	debug.SetTraceback("all")
 	os.Setenv("GODEBUG", "gctrace=1")
 	debug.SetGCPercent(-1)
@@ -52,11 +51,10 @@ func BenchmarkTimeCollaps(b *testing.B) {
 		}()
 	}
 
-	t := time.Now()
 	fixture.CreateUsersFromJsonFile(db, context, insertChan)
 	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
+
 	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
-	log.Printf("TIME RES %v", time.Since(t))
 
 	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)
 	fixture.CreateManyTimeAll(db, context, intervalList, insertChan)
@@ -67,6 +65,7 @@ func BenchmarkTimeCollaps(b *testing.B) {
 	intervalRepo := repository.NewIntervalRepository(db)
 	timeDayRepo := repository.NewTimeDayRepository(db)
 	timeAllRepo := repository.NewTimeAllRepository(db)
+
 	log.Print("START WORK REPO")
 	repo_start := time.Now()
 	uc := usecase.NewTimeCollapsUseCase(db, intervalRepo, timeAllRepo, timeDayRepo)
