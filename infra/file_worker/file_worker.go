@@ -2,17 +2,16 @@ package fileworker
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
-	jsoniter "github.com/json-iterator/go"
-	"go.uber.org/zap"
 	"os"
 	"path/filepath"
-	"reflect"
-	"strconv"
-	"strings"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
 	"time_app/internal/utils"
+
+	jsoniter "github.com/json-iterator/go"
+	"go.uber.org/zap"
 )
 
 type modelType interface {
@@ -61,23 +60,20 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	}
 	defer file.Close()
 
-	reader := bufio.NewReader(file)
-	var currentObject strings.Builder
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 1024*1024*2), 10*1024*1024)
+
+	currentObject := bytes.NewBuffer(make([]byte, 0, 1024*2))
 	inObject := false
 
 	batchSize := 100_000
-	insertList := make([]T, 0, batchSize)
-	if len(insertList) == batchSize {
-		ch <- insertList
-	}
+	insertList := make([]T, batchSize)
+	indx := 0
 
 	var json = jsoniter.ConfigCompatibleWithStandardLibrary
 
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			break
-		}
+	for scanner.Scan() {
+		line := scanner.Bytes()
 
 		for _, char := range line {
 			switch char {
@@ -86,91 +82,98 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 					inObject = true
 					currentObject.Reset()
 				}
-				currentObject.WriteRune(char)
+				currentObject.WriteByte(char)
 			case '}':
 				if inObject {
-					currentObject.WriteRune(char)
-					// strct := toModel[T](currentObject.String())
+					currentObject.WriteByte(char)
 					var item T
-					err := json.Unmarshal([]byte(currentObject.String()), &item)
+					err := json.Unmarshal([]byte(currentObject.Bytes()), &item)
 					if err != nil {
 						logger.LoggerInstance.Error("Unmarshal error", zap.Error(err))
 					}
-					insertList = append(insertList, item)
+					insertList[indx] = item
+					indx++
+					if indx == batchSize {
+						ch <- insertList
+						insertList = make([]T, batchSize)
+						indx = 0
+					}
 					inObject = false
+					currentObject.Reset()
 				}
 			default:
 				if inObject {
-					currentObject.WriteRune(char)
+					currentObject.WriteByte(char)
 				}
 
 			}
 
 		}
-
 	}
-
+	if indx > 0 {
+		ch <- insertList
+	}
 }
 
-func toModel[T any](rawObject string) T {
-	var res T
-	ptr := reflect.New(reflect.TypeOf(res)).Interface().(*T)
-	objValue := reflect.ValueOf(ptr).Elem()
-	objType := objValue.Type()
+// func toModel[T any](rawObject string) T {
+// 	var res T
+// 	ptr := reflect.New(reflect.TypeOf(res)).Interface().(*T)
+// 	objValue := reflect.ValueOf(ptr).Elem()
+// 	objType := objValue.Type()
 
-	rawObject = strings.Trim(rawObject, "{}")
+// 	rawObject = strings.Trim(rawObject, "{}")
 
-	for _, i := range strings.Split(rawObject, ",") {
-		k, v, ok := strings.Cut(i, ":")
-		if !ok {
-			logger.LoggerInstance.Error("Separate : not found")
-			continue
-		}
-		k = strings.TrimSpace(k)
-		k = strings.Trim(k, `"`)
-		v = strings.TrimSpace(v)
-		v = strings.Trim(v, `"`)
+// 	for _, i := range strings.Split(rawObject, ",") {
+// 		k, v, ok := strings.Cut(i, ":")
+// 		if !ok {
+// 			logger.LoggerInstance.Error("Separate : not found")
+// 			continue
+// 		}
+// 		k = strings.TrimSpace(k)
+// 		k = strings.Trim(k, `"`)
+// 		v = strings.TrimSpace(v)
+// 		v = strings.Trim(v, `"`)
 
-		var field reflect.StructField
-		found := false
-		for i := 0; i < objType.NumField(); i++ {
-			field = objType.Field(i)
-			if bsonTag := field.Tag.Get("bson"); bsonTag == k {
-				found = true
-				break
-			}
-		}
+// 		var field reflect.StructField
+// 		found := false
+// 		for i := 0; i < objType.NumField(); i++ {
+// 			field = objType.Field(i)
+// 			if bsonTag := field.Tag.Get("bson"); bsonTag == k {
+// 				found = true
+// 				break
+// 			}
+// 		}
 
-		if found {
-			fieldValue := objValue.FieldByName(field.Name)
-			if fieldValue.IsValid() && fieldValue.CanSet() {
-				switch fieldValue.Kind() {
-				case reflect.String:
-					fieldValue.SetString(v)
-				case reflect.Int64:
-					if intValue, err := strconv.ParseInt(v, 10, 64); err == nil {
-						fieldValue.SetInt(intValue)
-					}
-				case reflect.Bool:
-					if boolValue, err := strconv.ParseBool(v); err == nil {
-						fieldValue.SetBool(boolValue)
-					}
-				case reflect.Ptr:
-					if fieldValue.Type().Elem().Kind() == reflect.Int64 {
-						if v == "null" {
-							fieldValue.Set(reflect.Zero(fieldValue.Type()))
-						} else {
-							if intValue, err := strconv.ParseInt(v, 10, 64); err == nil {
-								ptr := new(int64)
-								*ptr = intValue
-								fieldValue.Set(reflect.ValueOf(ptr))
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+// 		if found {
+// 			fieldValue := objValue.FieldByName(field.Name)
+// 			if fieldValue.IsValid() && fieldValue.CanSet() {
+// 				switch fieldValue.Kind() {
+// 				case reflect.String:
+// 					fieldValue.SetString(v)
+// 				case reflect.Int64:
+// 					if intValue, err := strconv.ParseInt(v, 10, 64); err == nil {
+// 						fieldValue.SetInt(intValue)
+// 					}
+// 				case reflect.Bool:
+// 					if boolValue, err := strconv.ParseBool(v); err == nil {
+// 						fieldValue.SetBool(boolValue)
+// 					}
+// 				case reflect.Ptr:
+// 					if fieldValue.Type().Elem().Kind() == reflect.Int64 {
+// 						if v == "null" {
+// 							fieldValue.Set(reflect.Zero(fieldValue.Type()))
+// 						} else {
+// 							if intValue, err := strconv.ParseInt(v, 10, 64); err == nil {
+// 								ptr := new(int64)
+// 								*ptr = intValue
+// 								fieldValue.Set(reflect.ValueOf(ptr))
+// 							}
+// 						}
+// 					}
+// 				}
+// 			}
+// 		}
+// 	}
 
-	return *ptr
-}
+// 	return *ptr
+// }

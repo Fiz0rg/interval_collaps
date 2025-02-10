@@ -5,21 +5,16 @@ import (
 	"fmt"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
-	"log"
-	"time"
 )
 
 func updatePerformBulkWrite(ctx context.Context, collection *mongo.Collection, updates []mongo.WriteModel, errorChannel chan<- error) {
 	if len(updates) > 0 {
-		t := time.Now()
 		bulkOpts := options.BulkWrite().SetOrdered(false)
 		_, err := collection.BulkWrite(ctx, updates, bulkOpts)
 
 		c := collection.Name()
 		if err != nil {
 			errorChannel <- fmt.Errorf("bulkWrite update error %v collection: %v", c, err)
-		} else {
-			log.Printf("COLLECTION %v UPDATED time = %v", collection.Name(), time.Since(t))
 		}
 	}
 }
