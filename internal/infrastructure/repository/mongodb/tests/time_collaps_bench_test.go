@@ -10,7 +10,7 @@ import (
 	"time"
 	"time_app/infra/profiling"
 	repository "time_app/internal/infrastructure/repository/mongodb"
-	"time_app/internal/infrastructure/repository/tests/fixture"
+	"time_app/internal/infrastructure/repository/mongodb/tests/fixture"
 	usecase "time_app/internal/use_case"
 	"time_app/internal/utils"
 	test_config "time_app/test"
@@ -52,10 +52,12 @@ func BenchmarkTimeCollaps(b *testing.B) {
 		}()
 	}
 
+	t := time.Now()
 	fixture.CreateUsersFromJsonFile(db, context, insertChan)
 	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
 
 	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
+	log.Printf("TIME SINCE %v", time.Since(t))
 
 	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)
 	fixture.CreateManyTimeAll(db, context, intervalList, insertChan)

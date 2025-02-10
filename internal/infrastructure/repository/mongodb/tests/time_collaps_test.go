@@ -3,14 +3,12 @@ package mongo_repo_test
 import (
 	"context"
 	"fmt"
-
-	// "runtime/pprof"
 	"testing"
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
 	mongo_repo "time_app/internal/infrastructure/repository/mongodb"
-	"time_app/internal/infrastructure/repository/tests/fixture"
+	"time_app/internal/infrastructure/repository/mongodb/tests/fixture"
 	usecase "time_app/internal/use_case"
 	"time_app/internal/utils"
 	test_config "time_app/test"
@@ -36,6 +34,7 @@ func TestTimeCollapsing(t *testing.T) {
 	userList := fixture.CreateArrangeUserList(context, db, 2)
 	categoryList := fixture.CreateArrangeCategoryList(context, db, userList, 2)
 	intervalList := fixture.CreateArrangeIntervalList(context, db, categoryList)
+
 	timeAllList := fixture.CreateArrangeTimeAllList(context, db, categoryList)
 	timeDayList := fixture.CreateTimeDayList(context, db, categoryList)
 

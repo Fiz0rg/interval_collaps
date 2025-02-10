@@ -63,7 +63,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	}
 
 	if err != nil {
-		logger.LoggerInstance.Error("Decode token user '[' error",
+		logger.LoggerInstance.Error("Decode token '[' error",
 			zap.Error(err),
 		)
 	}
