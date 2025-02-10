@@ -2,22 +2,10 @@ package fixture
 
 import (
 	"context"
-<<<<<<< HEAD
-	"encoding/json"
-	"fmt"
-	"log"
-	"os"
-	"time_app/infra/logger"
-	"time_app/internal/domain/model"
-	"time_app/internal/infrastructure/db"
-
-	"go.uber.org/zap"
-=======
 	"sync"
 	fileworker "time_app/infra/file_worker"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
->>>>>>> easyjson_test
 )
 
 func CreateArrangeUserList(context context.Context, db *db.Resource, lenList int) []model.User {

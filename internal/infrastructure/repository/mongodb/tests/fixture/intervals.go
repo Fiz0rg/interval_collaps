@@ -2,16 +2,8 @@ package fixture
 
 import (
 	"context"
-<<<<<<< HEAD
-	"fmt"
-	jsoniter "github.com/json-iterator/go"
-	"go.uber.org/zap"
-	"os"
-	"time_app/infra/logger"
-=======
 	"sync"
 	fileworker "time_app/infra/file_worker"
->>>>>>> easyjson_test
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
 )
