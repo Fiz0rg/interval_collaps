@@ -37,7 +37,7 @@ func CreateManyTimeDay(
 	chn chan InsertJob,
 ) []model.TimeDay {
 
-	copyIntervals := make([]model.Interval, len(intervals))
+	copyIntervals := make([]model.Interval, 0, len(intervals))
 	copy(copyIntervals, intervals)
 	copyIntervals = mongo_repo.FilterIntervalsEqualPipeline(copyIntervals)
 
@@ -66,13 +66,13 @@ func CreateManyTimeDay(
 	}
 
 	insertList := make([]interface{}, 0, batchSize)
-	log.Printf("LEN TIMEDAYMAP BEFORE %v", len(timeDayMap))
 	res := make([]model.TimeDay, 0, len(timeDayMap))
 
 	collection := resource.DB.Collection("TimeDay")
 	indexItems := []string{"user_uuid", "category_uuid"}
 	createIndex(collection, indexItems...)
 
+	log.Printf("LEN TIMEDAY MAP %v", len(timeDayMap))
 	for _, item := range timeDayMap {
 		insertList = append(insertList, item)
 		res = append(res, item)
@@ -87,6 +87,5 @@ func CreateManyTimeDay(
 		chn <- InsertJob{insertList, collection}
 	}
 	insertList = nil
-	log.Printf("LEN TIMEDAYMAP AFTER %v", len(res))
 	return res
 }

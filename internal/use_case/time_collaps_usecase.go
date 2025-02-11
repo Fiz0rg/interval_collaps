@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 	"time"
 	"time_app/internal/domain/model"
@@ -37,9 +38,12 @@ func NewTimeCollapsUseCase(
 }
 
 func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
-	intervalChan := make(chan []model.Interval, 14)
-	timeDayMapForUpdateCollection := make(chan map[string]model.TimeDay, 14)
-	timeAllMapForUpdateCollection := make(chan map[string]dto.UserCategoryDTO, 14)
+
+	bufferSize := runtime.NumCPU()
+
+	intervalChan := make(chan []model.Interval, bufferSize)
+	timeDayMapForUpdateCollection := make(chan map[string]model.TimeDay, bufferSize)
+	timeAllMapForUpdateCollection := make(chan map[string]dto.UserCategoryDTO, bufferSize)
 
 	var mainWg sync.WaitGroup
 	var workerWg sync.WaitGroup
@@ -54,29 +58,30 @@ func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
 	mainWg.Add(1)
 	go func() {
 		defer mainWg.Done()
+
 		for intervalBatch := range intervalChan {
 			workerWg.Add(3)
 			go func(batch []model.Interval) {
 				defer workerWg.Done()
 				intervalsUUID := func() []string {
-					res := make([]string, len(batch))
+					res := make([]string, 0, len(batch))
 					for _, i := range batch {
 						res = append(res, i.UUID)
 					}
 					return res
 				}
 				uc.intervalRepo.DeleteUnnecessaryIntervals(ctx, intervalsUUID())
-			}(intervalBatch)
+			}(append([]model.Interval{}, intervalBatch...))
 
 			go func(batch []model.Interval) {
 				defer workerWg.Done()
 				timeDayMapForUpdateCollection <- calcualteIntervalsForTimeDay(batch)
-			}(intervalBatch)
+			}(append([]model.Interval{}, intervalBatch...))
 
 			go func(batch []model.Interval) {
 				defer workerWg.Done()
 				timeAllMapForUpdateCollection <- calcualteIntervalsForTimeAll(batch)
-			}(intervalBatch)
+			}(append([]model.Interval{}, intervalBatch...))
 		}
 		workerWg.Wait()
 		close(timeDayMapForUpdateCollection)

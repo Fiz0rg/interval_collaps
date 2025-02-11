@@ -62,7 +62,7 @@ func getIntervalsRecords(ctx context.Context, resource *db.Resource, t *testing.
 	records, err := collection.Aggregate(ctx, pipeline)
 	assert.NoError(t, err, "Failed to aggregate intervals")
 
-	decodedItems := make([]model.Interval, 0)
+	decodedItems := make([]model.Interval, 0, 700_000)
 	err = records.All(ctx, &decodedItems)
 	assert.NoError(t, err, "Failed to decode intervals")
 	return decodedItems
@@ -85,7 +85,7 @@ func getTimeDayRecords(ctx context.Context, db *db.Resource, t *testing.T) []mod
 	stmt, err := c.Find(ctx, bson.M{})
 	assert.NoError(t, err, "Failed to find TimeDay")
 
-	res := make([]model.TimeDay, 0)
+	res := make([]model.TimeDay, 0, 250_000)
 
 	err = stmt.All(ctx, &res)
 	assert.NoError(t, err, "Failed to decode TimeDay")

@@ -3,22 +3,10 @@ package fixture
 import (
 	"context"
 	"fmt"
-
-	// "math/rand"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
 	mongo_repo "time_app/internal/infrastructure/repository/mongodb"
 )
-
-// func defaultTimeAll(user *model.User, category *model.Category) *model.TimeAll {
-// 	t := model.TimeAll{
-// 		UUID:         GenUUID(),
-// 		UserUUID:     user.UUID,
-// 		CategoryUUID: category.UUID,
-// 		TimeTotal:    int64(rand.Intn(1000)),
-// 	}
-// 	return &t
-// }
 
 func CreateArrangeTimeAllList(context context.Context, db *db.Resource, categoryList []model.Category) []model.TimeAll {
 	timeAllList := make([]model.TimeAll, 0, len(categoryList))
@@ -46,7 +34,7 @@ func CreateManyTimeAll(
 	chn chan InsertJob,
 ) []model.TimeAll {
 
-	copyIntervals := make([]model.Interval, len(intervalList))
+	copyIntervals := make([]model.Interval, 0, len(intervalList))
 	copy(copyIntervals, intervalList)
 	copyIntervals = mongo_repo.FilterIntervalsEqualPipeline(copyIntervals)
 
@@ -74,8 +62,8 @@ func CreateManyTimeAll(
 			}
 			timeAllMap[key] = newObj
 		}
-
 		if len(timeAllMap) == batchSize {
+
 			for key, value := range timeAllMap {
 				itemList = append(itemList, value)
 				delete(timeAllMap, key)
@@ -84,15 +72,12 @@ func CreateManyTimeAll(
 			chn <- InsertJob{Collection: collection, Items: itemList}
 			itemList = itemList[:0]
 		}
-
 	}
 
-	if len(itemList) != 0 {
-		for key, value := range timeAllMap {
+	if len(timeAllMap) > 0 {
+		for _, value := range timeAllMap {
 			itemList = append(itemList, value)
-			delete(timeAllMap, key)
 		}
-
 		chn <- InsertJob{Collection: collection, Items: itemList}
 	}
 	itemList = nil

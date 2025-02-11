@@ -50,7 +50,7 @@ func (fw *FileWorkerImpl[T]) GetFilePath(filename string) (string, error) {
 }
 
 // Read file
-func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
+func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) []T {
 	file, err := os.Open(filePath)
 	if err != nil {
 		logger.LoggerInstance.Error("Opening file error",
@@ -68,6 +68,7 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 
 	batchSize := 100_000
 	insertList := make([]T, batchSize)
+	resList := make([]T, 0, 800_000)
 	indx := 0
 
 	var json = jsoniter.ConfigCompatibleWithStandardLibrary
@@ -95,6 +96,7 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 					indx++
 					if indx == batchSize {
 						ch <- insertList
+						resList = append(resList, insertList...)
 						insertList = make([]T, batchSize)
 						indx = 0
 					}
@@ -111,8 +113,10 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 		}
 	}
 	if indx > 0 {
+		resList = append(resList, insertList...)
 		ch <- insertList[:indx]
 	}
+	return resList
 }
 
 // func toModel[T any](rawObject string) T {

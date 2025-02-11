@@ -48,7 +48,6 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 	filepath, _ := fw.GetFilePath(filename)
 
 	readChan := make(chan []model.Interval, 5)
-	res := make([]model.Interval, 0, 700_000)
 
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -59,7 +58,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 		}
 	}()
 
-	fw.Read(readChan, filepath)
+	res := fw.Read(readChan, filepath)
 	close(readChan)
 	wg.Wait()
 	return res
