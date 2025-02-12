@@ -40,14 +40,14 @@ func CreateArrangeIntervalList(ctx context.Context, db *db.Resource, categoryLis
 	return intervalList
 }
 
-func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) []model.Interval {
+func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertChannel chan InsertJob) {
 	collection := db.DB.Collection("Interval")
 	filename := "timeappdb.Interval500_20_280_v2.json"
 
 	fw := fileworker.FileWorkerImpl[model.Interval]{}
 	filepath, _ := fw.GetFilePath(filename)
 
-	readChan := make(chan []model.Interval, 5)
+	readChan := make(chan []model.Interval, 10)
 
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -58,8 +58,7 @@ func CreateIntervalsFromJsonFile(db *db.Resource, ctx context.Context, insertCha
 		}
 	}()
 
-	res := fw.Read(readChan, filepath)
+	fw.Read(readChan, filepath)
 	close(readChan)
 	wg.Wait()
-	return res
 }

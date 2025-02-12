@@ -57,6 +57,7 @@ func (repo *IntervalRepositoryImpl) GetIntervals(ctx context.Context, intervalCh
 	}
 
 	intervalBatch := make([]model.Interval, 0, batchSize)
+
 	for cursor.Next(ctx) {
 		if err := cursor.Err(); err != nil {
 			logger.LoggerInstance.Error("GetIntervals function error",

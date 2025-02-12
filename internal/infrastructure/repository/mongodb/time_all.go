@@ -37,11 +37,10 @@ func (repo *TimeAllRepositoryImpl) UpdateTimeAllCollection(
 	var wgUpdate sync.WaitGroup
 	var wgError sync.WaitGroup
 
-	batchSize := 10_000
-	updateChannel := make(chan []mongo.WriteModel, 1)
-	errorChanel := make(chan error, 2)
-
 	workers := runtime.NumCPU()
+	batchSize := 2_000
+	updateChannel := make(chan []mongo.WriteModel, workers)
+	errorChanel := make(chan error, 2)
 
 	for i := 0; i < workers; i++ {
 		wgUpdate.Add(1)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
 	"time_app/internal/utils"
@@ -50,7 +51,7 @@ func (fw *FileWorkerImpl[T]) GetFilePath(filename string) (string, error) {
 }
 
 // Read file
-func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) []T {
+func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	file, err := os.Open(filePath)
 	if err != nil {
 		logger.LoggerInstance.Error("Opening file error",
@@ -63,13 +64,16 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) []T {
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 1024*1024), 4*1024*1024)
 
-	currentObject := bytes.NewBuffer(make([]byte, 0, 1024))
+	currentObject := bytes.NewBuffer(make([]byte, 0, 2*1024))
 	inObject := false
 
 	batchSize := 100_000
 	insertList := make([]T, batchSize)
-	resList := make([]T, 0, 800_000)
 	indx := 0
+
+	genericPool := sync.Pool{
+		New: func() interface{} { return new(T) },
+	}
 
 	var json = jsoniter.ConfigCompatibleWithStandardLibrary
 
@@ -87,19 +91,21 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) []T {
 			case '}':
 				if inObject {
 					currentObject.WriteByte(char)
-					var item T
-					err := json.Unmarshal(currentObject.Bytes(), &item)
+					item := genericPool.Get().(*T)
+					err := json.Unmarshal(currentObject.Bytes(), item)
 					if err != nil {
 						logger.LoggerInstance.Error("Unmarshal error", zap.Error(err))
 					}
-					insertList[indx] = item
+					insertList[indx] = *item
 					indx++
 					if indx == batchSize {
-						ch <- insertList
-						resList = append(resList, insertList...)
+						ch <- insertList[:indx]
 						insertList = make([]T, batchSize)
 						indx = 0
 					}
+					*item = *new(T)
+					genericPool.Put(item)
+
 					inObject = false
 					currentObject.Reset()
 				}
@@ -113,10 +119,8 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) []T {
 		}
 	}
 	if indx > 0 {
-		resList = append(resList, insertList...)
 		ch <- insertList[:indx]
 	}
-	return resList
 }
 
 // func toModel[T any](rawObject string) T {

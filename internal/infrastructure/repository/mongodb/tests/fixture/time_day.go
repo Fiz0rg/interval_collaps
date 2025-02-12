@@ -3,7 +3,6 @@ package fixture
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 	"time_app/internal/domain/model"
 	"time_app/internal/infrastructure/db"
@@ -70,9 +69,8 @@ func CreateManyTimeDay(
 
 	collection := resource.DB.Collection("TimeDay")
 	indexItems := []string{"user_uuid", "category_uuid"}
-	createIndex(collection, indexItems...)
+	mongo_repo.CreateIndex(collection, indexItems...)
 
-	log.Printf("LEN TIMEDAY MAP %v", len(timeDayMap))
 	for _, item := range timeDayMap {
 		insertList = append(insertList, item)
 		res = append(res, item)

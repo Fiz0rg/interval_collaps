@@ -91,11 +91,14 @@ func (uc *TimeCollapsUseCase) TimeCollapsing(ctx context.Context) error {
 	mainWg.Add(1)
 	go func() {
 		defer mainWg.Done()
-
 		for timeDayBatch := range timeDayMapForUpdateCollection {
 			uc.timeDayRepo.UpdateTimeDayCollection(ctx, timeDayBatch)
 		}
+	}()
 
+	mainWg.Add(1)
+	go func() {
+		defer mainWg.Done()
 		for timeAllBatch := range timeAllMapForUpdateCollection {
 			uc.timeAllRepo.UpdateTimeAllCollection(ctx, timeAllBatch)
 		}

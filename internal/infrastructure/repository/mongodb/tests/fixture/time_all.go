@@ -44,10 +44,11 @@ func CreateManyTimeAll(
 	timeAllMap := make(map[string]model.TimeAll)
 
 	res := make([]model.TimeAll, 0, (len(copyIntervals)))
-	collection := resource.DB.Collection("TimeAll")
 
+	collection := resource.DB.Collection("TimeAll")
 	indexItems := []string{"user_uuid", "category_uuid"}
-	createIndex(collection, indexItems...)
+	mongo_repo.CreateIndex(collection, indexItems...)
+
 	for _, interval := range copyIntervals {
 		key := fmt.Sprintf("%v:%v", interval.UserUUID, interval.CategoryUUID)
 		if item, exist := timeAllMap[key]; exist {

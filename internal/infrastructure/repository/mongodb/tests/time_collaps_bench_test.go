@@ -16,9 +16,10 @@ import (
 	test_config "time_app/test"
 
 	"github.com/stretchr/testify/require"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
-// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
+// go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -cpuprofile=cpu.out -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
 func BenchmarkTimeCollaps(b *testing.B) {
 	profiling.StartCPUProfile()
 	debug.SetTraceback("all")
@@ -55,11 +56,15 @@ func BenchmarkTimeCollaps(b *testing.B) {
 	fixture.CreateUsersFromJsonFile(db, context, insertChan)
 	fixture.CreateCategoriesFromJsonFile(db, context, insertChan)
 
-	intervalList := fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
+	fixture.CreateIntervalsFromJsonFile(db, context, insertChan)
 	log.Printf("TIME SINCE %v", time.Since(t))
 
-	fixture.CreateManyTimeDay(db, context, intervalList, insertChan)
-	fixture.CreateManyTimeAll(db, context, intervalList, insertChan)
+	ci := func(collection *mongo.Collection, indexList []string) {
+		repository.CreateIndex(collection, indexList...)
+	}
+
+	ci(db.DB.Collection("TimeDay"), []string{"user_uuid", "category_uuid"})
+	ci(db.DB.Collection("TimeAll"), []string{"user_uuid", "category_uuid"})
 
 	close(insertChan)
 	wg.Wait()
