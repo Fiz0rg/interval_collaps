@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time_app/infra/logger"
 	"time_app/internal/domain/model"
@@ -50,6 +51,8 @@ func (fw *FileWorkerImpl[T]) GetFilePath(filename string) (string, error) {
 	return foundPath, nil
 }
 
+// 140ms 1.24s
+
 // Read file
 func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	file, err := os.Open(filePath)
@@ -62,7 +65,7 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 1024*1024), 4*1024*1024)
+	scanner.Split(bufio.ScanLines)
 
 	currentObject := bytes.NewBuffer(make([]byte, 0, 2*1024))
 	inObject := false
@@ -78,46 +81,47 @@ func (fw *FileWorkerImpl[T]) Read(ch chan []T, filePath string) {
 	var json = jsoniter.ConfigCompatibleWithStandardLibrary
 
 	for scanner.Scan() {
-		line := scanner.Bytes()
+		line := scanner.Text()
+		switch {
+		case strings.Contains(line, "]") || strings.Contains(line, "["):
+			continue
+		case strings.Contains(line, "{"):
+			if !inObject {
+				inObject = true
+				currentObject.Reset()
+			}
+			currentObject.WriteString(line)
+		case strings.Contains(line, "}"):
+			if inObject {
 
-		for _, char := range line {
-			switch char {
-			case '{':
-				if !inObject {
-					inObject = true
-					currentObject.Reset()
+				currentObject.WriteString("}")
+				item := genericPool.Get().(*T)
+				err := json.Unmarshal(currentObject.Bytes(), item)
+				if err != nil {
+					logger.LoggerInstance.Error("Unmarshal error", zap.Error(err))
 				}
-				currentObject.WriteByte(char)
-			case '}':
-				if inObject {
-					currentObject.WriteByte(char)
-					item := genericPool.Get().(*T)
-					err := json.Unmarshal(currentObject.Bytes(), item)
-					if err != nil {
-						logger.LoggerInstance.Error("Unmarshal error", zap.Error(err))
-					}
-					insertList[indx] = *item
-					indx++
-					if indx == batchSize {
-						ch <- insertList[:indx]
-						insertList = make([]T, batchSize)
-						indx = 0
-					}
-					*item = *new(T)
-					genericPool.Put(item)
+				insertList[indx] = *item
+				indx++
+				if indx == batchSize {
+					ch <- insertList[:indx]
+					insertList = make([]T, batchSize)
+					indx = 0
+				}
+				*item = *new(T)
+				genericPool.Put(item)
 
-					inObject = false
-					currentObject.Reset()
-				}
-			default:
-				if inObject {
-					currentObject.WriteByte(char)
-				}
-
+				inObject = false
+				currentObject.Reset()
+			}
+		default:
+			if inObject {
+				currentObject.WriteString(line)
 			}
 
 		}
+
 	}
+
 	if indx > 0 {
 		ch <- insertList[:indx]
 	}
