@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"os"
 	"time"
 	"time_app/config"
 	"time_app/internal/infrastructure/db"
@@ -10,10 +11,15 @@ import (
 	"time_app/internal/utils"
 )
 
+const (
+	ExitSuccess = 0
+	ExitError   = 1
+)
+
 func main() {
 	config, err := config.LoadConfig()
 	if err != nil {
-		log.Printf("Something wrong with config, %v", err)
+		log.Printf("Сonfig error, %v", err)
 	}
 
 	resource, err := db.InitResource(config)
@@ -32,7 +38,7 @@ func main() {
 
 	resultErr := uc.TimeCollapsing(context)
 	if resultErr != nil {
-		log.Printf("(MAKE IT IN LOGGER NEXT) Err in main func time collapsing %v", resultErr)
+		os.Exit(ExitError)
 	}
-
+	os.Exit(ExitSuccess)
 }

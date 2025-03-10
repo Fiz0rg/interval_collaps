@@ -3,13 +3,12 @@ package db
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
+	"strconv"
 	"time"
 	"time_app/config"
 	"time_app/infra/logger"
 
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"go.uber.org/zap"
@@ -20,18 +19,14 @@ type Resource struct {
 }
 
 func InitResource(config *config.Config) (*Resource, error) {
-	contextExpireSeconds := config.Database.MONGODB_EXPIRE_SECONDS
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(contextExpireSeconds)*time.Second)
-	defer cancel()
-
-	err := godotenv.Load()
+	contextExpireSeconds, err := strconv.Atoi(config.Database.MONGODB_EXPIRE_SECONDS)
 	if err != nil {
-		log.Fatalf("Err get config for database, %v", err)
-		logger.LoggerInstance.Error("Get config for database error",
+		logger.LoggerInstance.Error("Error convertation string to int",
 			zap.Error(err),
 		)
 	}
-
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(contextExpireSeconds)*time.Second)
+	defer cancel()
 	dbName := config.Database.MONGODB_DATABASE
 	dbHOST := config.Database.MONGODB_HOST
 	dbPORT := config.Database.MONGODB_PORT
@@ -43,7 +38,6 @@ func InitResource(config *config.Config) (*Resource, error) {
 		authData = fmt.Sprintf("%v:%v@", dbUSERNAME, dbPASSWORD)
 	}
 	uriForm := fmt.Sprintf("mongodb://%s%s:%s/authSource=%s&retryWrites=true&w=majority", authData, dbHOST, dbPORT, dbName)
-
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uriForm))
 
 	if err != nil {

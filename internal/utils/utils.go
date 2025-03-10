@@ -21,7 +21,7 @@ func IntPtr(i int64) *int64 {
 
 // Get full path start from root dir
 func GetFullFilePath(filename string) string {
-	rootDir := filepath.Join(filepath.Dir(filename), "../")
+	rootDir := GetRootDir()
 	absPath, err := filepath.Abs(rootDir)
 	if err != nil {
 		logger.LoggerInstance.Error("Failed to get absolute path",

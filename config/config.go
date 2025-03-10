@@ -12,7 +12,7 @@ type Config struct {
 }
 
 func LoadConfig() (*Config, error) {
-	if err := godotenv.Load(); err != nil {
+	if err := godotenv.Load("./config/.env"); err != nil {
 		return nil, fmt.Errorf("error loading .env file: %w", err)
 	}
 

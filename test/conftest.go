@@ -35,6 +35,7 @@ func LoadTestConfig() (*config, error) {
 		rootDir = "."
 	}
 	envPath := filepath.Join(rootDir, "config", ".env")
+	log.Printf("ENV PATH %v", envPath)
 	if err := godotenv.Load(envPath); err != nil {
 		logger.LoggerInstance.Panic("Getting ENV error",
 			zap.Error(err),
