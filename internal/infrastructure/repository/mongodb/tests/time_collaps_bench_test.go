@@ -2,9 +2,7 @@ package mongo_repo_test
 
 import (
 	"log"
-	"os"
 	"runtime"
-	"runtime/debug"
 	"sync"
 	"testing"
 	"time"
@@ -22,10 +20,6 @@ import (
 // go test -benchmem -v -bench=^BenchmarkTimeCollaps$ -cpuprofile=cpu.out -memprofile=mem.prof -run=^$ ./internal/infrastructure/repository/mongodb/tests
 func BenchmarkTimeCollaps(b *testing.B) {
 	profiling.StartCPUProfile()
-	debug.SetTraceback("all")
-	os.Setenv("GODEBUG", "gctrace=1")
-	debug.SetGCPercent(-1)
-	debug.SetMemoryLimit(2 * 1024 * 1024 * 1024)
 
 	context, cancel := utils.InitContext(100 * time.Second)
 	defer cancel()
